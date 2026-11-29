@@ -2,7 +2,7 @@
  "schema": "navisworld-zeref-spark-motion-seed/v1",
  "source": "zeref/live.json",
  "label": "moves chosen from Zeref's recorded state · SIMULATED motion",
- "fetched_at": "2026-11-29T10:39:37Z",
+ "fetched_at": "2026-11-29T19:25:06Z",
  "heartbeat": {
   "state": null,
   "label": null,
@@ -12,11 +12,11 @@
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 1410,
+  "tick": 1423,
   "stage_name": "Crescent Sovereign",
-  "mood": "content",
-  "place": "Quartz Choir",
-  "last_tick_at": "2026-11-29T10:36:01.068Z",
+  "mood": "sleepy",
+  "place": "Echo Prism",
+  "last_tick_at": "2026-11-29T19:11:51.524Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
