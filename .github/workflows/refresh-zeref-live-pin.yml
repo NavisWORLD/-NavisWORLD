@@ -83,6 +83,9 @@ jobs:
           assert m["energy_delta"] < m["energy_gate_limit"]
           assert m["breathing_last_1000_mean"] > 0.1
           assert m["condition54_max_abs"] < m["condition54_gate_limit"]
+          assert len(m.get("sign_switch_counts_8", [])) == 8
+          assert all(x > 0 for x in m["sign_switch_counts_8"])
+          assert m.get("all_eight_entities_switched") is True
           assert all(abs(x) > 0 for x in m["polarity_snapshot_8"])
           out = Path("docs/live/zeref_pin_weights.json")
           out.parent.mkdir(parents=True, exist_ok=True)
