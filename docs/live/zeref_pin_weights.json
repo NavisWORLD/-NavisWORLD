@@ -1,0 +1,71 @@
+{
+  "schema": "onyxx-her54-receipt/v1",
+  "title": "HER54 Phase 2 verified receipt",
+  "generated_at_utc": "2026-11-30T14:24:59Z",
+  "run_id": "46438034037",
+  "run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/46438034037",
+  "dedicated_her54_run_id": "46438034309",
+  "dedicated_her54_run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/46438034309",
+  "commit": "d28650001ad0d57d0bc234f357fef1e495f619f0",
+  "source": "seed-7 HER54 Phase 1 baseline measurement from successful dedicated workflow, with Phase 2 gates verified by green CI",
+  "phase2": {
+    "status": "PASS",
+    "gates": {
+      "P2-G1": "PASS",
+      "P2-G2": "PASS",
+      "P2-G3": "PASS",
+      "P2-G4": "PASS",
+      "P2-G5": "PASS",
+      "P2-G6": "PASS"
+    },
+    "python_matrix": {
+      "3.10": {
+        "passed": 1935,
+        "skipped": 3,
+        "conclusion": "success"
+      },
+      "3.11": {
+        "passed": 1935,
+        "skipped": 3,
+        "conclusion": "success"
+      },
+      "3.12": {
+        "passed": 1935,
+        "skipped": 3,
+        "conclusion": "success"
+      }
+    },
+    "dedicated_her54_workflow": "success"
+  },
+  "measurement": {
+    "seed": 7,
+    "burn_in_steps": 2000,
+    "measurement_steps": 5000,
+    "dt": 0.01,
+    "noise_sigma": 0.003,
+    "polarity_snapshot_8": [
+      -1.4534214026754402,
+      -1.3161880689440264,
+      -1.0199742465875186,
+      -1.3865913720706542,
+      1.0483187221532335,
+      1.1864885828889684,
+      0.9242222060688907,
+      1.0973212194182154
+    ],
+    "energy_first_500_mean": 1.4262628531480732,
+    "energy_last_500_mean": 1.5583097281818403,
+    "energy_delta": 0.1320468750337671,
+    "energy_gate_limit": 0.5,
+    "breathing_last_1000_mean": 0.33178459761801604,
+    "H54_final": 3.428512421782335,
+    "H54_max_theoretical": 3.9889840465642745,
+    "H8_final": 2.068189313256029,
+    "H8_max_theoretical": 2.0794415416798357,
+    "condition54_max_abs": 1.4382930965411054,
+    "condition54_gate_limit": 10
+  },
+  "phase1_physics_unchanged": true,
+  "phase1_test_frozen": true,
+  "governance": "PR #1059 / PR #1064 unmerged - R_pin 48,304 not promoted - No merge to main"
+}
