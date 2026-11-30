@@ -276,7 +276,8 @@
     panel.append(heading, description, controls, statusLine);
     $('brain').append(panel);
     autonomyPanel = panel;
-    const enabled = localStorage.getItem(AUTONOMY_KEY) === '1';
+    let enabled = false;
+    try { enabled = localStorage.getItem(AUTONOMY_KEY) === '1'; } catch { /* this visit remains opt-in */ }
     setState(false);
     if (enabled) start();
     document.addEventListener('visibilitychange', () => {
