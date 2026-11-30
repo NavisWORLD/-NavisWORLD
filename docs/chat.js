@@ -99,6 +99,8 @@
       bLine.textContent = 'his brain is running in this browser: pinned checkpoint step ' + manifest.provenance.training_steps +
         ' · sha256 ' + b.sha256.slice(0, 12) + ' verified · ' + (b.from === 'cache' ? 'from this device\'s cache' : 'downloaded') +
         ' in ' + b.seconds.toFixed(1) + 's' + (b.from === 'download' && !b.cached ? ' (this browser would not keep a copy)' : '');
+      const adaptive = b.adaptiveState || {};
+      bLine.textContent += ' · Hebbian state ' + (adaptive.restored ? 'restored, turn ' + adaptive.turn : 'new local state');
       send.disabled = false;
       return b;
     }).catch((err) => {
@@ -202,6 +204,12 @@
       rc.textContent = useDice ? 'receipt: ' + r.receipt.label + ' · ' + r.receipt.shots_by_class.measured_ibm_hardware.toLocaleString('en-US') + ' measured IBM rounds, ' + r.receipt.shots_by_class.other + ' other · record seed ' + r.receipt.record_seed_sha256.slice(0, 12) + ' · turn seed ' + r.receipt.turn_seed.slice(0, 16) + ' · roll ' + r.receipt.roll + ' · prompt ' + r.receipt.prompt_ids_sha256.slice(0, 12) + ' · T ' + r.receipt.temperature + ' top-k ' + r.receipt.top_k + ' · replayable, not live quantum'
         : 'receipt: greedy (argmax), no dice';
       b.append(rc);
+      const adaptive = r.adaptiveState || {};
+      const ar = document.createElement('div'); ar.className = 'receipt';
+      ar.textContent = adaptive.persisted
+        ? 'Hebbian fast state persisted locally · turn ' + adaptive.turn + ' · state sha256 ' + adaptive.sha256
+        : 'Hebbian state not confirmed persisted' + (adaptive.error ? ' · ' + adaptive.error : '');
+      b.append(ar);
       if (r.text.trim() === '') note('He produced no words this turn (an empty reply). Nothing was put in his place.');
       signal('reply');
     } catch (err) {
