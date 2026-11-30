@@ -52,7 +52,7 @@ on:
     branches: [main]
     paths: [.github/workflows/zeref-brain-place.yml]
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '*/15 * * * *'
 
 permissions:
   contents: write
