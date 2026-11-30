@@ -49,7 +49,7 @@ function render(data, networkFailure = false) {
   setText("h54", fmt(m.H54_final));
   setText("h8", fmt(m.H8_final));
   setText("condition", fmt(m.condition54_max_abs));
-  setText("gates", phase.status === "PASS" ? "6 / 6 PASS" : "Not verified");
+  setText("gates", phase.status === "PASS" ? "6 / 6 PASS" : "Not verified");\n  const matrix = phase.python_matrix;\n  if (matrix && typeof matrix === "object" && ["3.10", "3.11", "3.12"].every(v => matrix[v] && matrix[v].conclusion === "success")) {\n    setText("matrix", "3 versions PASS");\n    setText("matrix-detail", ["3.10", "3.11", "3.12"].map(v => v + ": " + matrix[v].passed + " passed").join(" | "));\n  } else {\n    setText("matrix", "Not verified");\n    setText("matrix-detail", "Separate Product CI matrix receipt required");\n  }
   if (data.run_url) {
     const a = document.createElement("a");
     a.href = data.run_url;
