@@ -39,7 +39,7 @@ function drawBars(values) {
   });
 }
 
-function render(data) {
+function render(data, networkFailure = false) {
   const m = data.measurement || {};
   const phase = data.phase2 || {};
   drawBars(m.polarity_snapshot_8);
@@ -63,7 +63,7 @@ function render(data) {
   setText("source", data.source || "Unavailable");
   setText("receipt-status", data.title || "HER54 receipt loaded");
   const age = Date.now() - Date.parse(data.generated_at_utc || "");
-  const fresh = Number.isFinite(age) && age >= 0 && age < FRESH_MS;
+  const fresh = !networkFailure && Number.isFinite(age) && age >= 0 && age < FRESH_MS;
   el("fresh-dot").className = "dot " + (fresh ? "fresh" : "offline");
   setText("fresh-label", fresh ? "RECEIPT FRESH · " + Math.floor(age / 1000) + "s old" : "OFFLINE - last known receipt");
   setText("offline-note", fresh ? "Receipt timestamp is within the 10 minute freshness window. Values are static measurements, not animated." : "OFFLINE - last known receipt. Timestamp is outside the freshness window. No simulated motion or fabricated values are shown.");
@@ -81,7 +81,7 @@ async function poll() {
     el("fresh-dot").className = "dot offline";
     setText("fresh-label", "OFFLINE - last known receipt");
     setText("offline-note", "OFFLINE - last known receipt. Network or receipt validation failed. No simulated motion or fabricated values are shown.");
-    if (lastReceipt) render(lastReceipt);
+    if (lastReceipt) render(lastReceipt, true);
     else setText("receipt-status", "No receipt available yet.");
   }
 }
