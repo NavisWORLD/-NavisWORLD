@@ -1,0 +1,81 @@
+// Persistent browser-side RAWRPHOS Hebbian fast state.
+// Only state returned by a real ONNX inference is persisted in IndexedDB.
+const DB = 'zeref_session_context_v1';
+const VERSION = 1;
+const STORE = 'hebbian_fast_state';
+const DEFAULT_SESSION_KEY = 'default';
+
+function identity(pinValue, stepValue) {
+  const pin = Number(pinValue), step = Number(stepValue);
+  if (!Number.isSafeInteger(pin) || pin < 1) throw new Error('invalid checkpoint pin');
+  if (!Number.isSafeInteger(step) || step < 0) throw new Error('invalid inference step count');
+  return { pin, step };
+}
+async function hashState(pin, step, buffer) {
+  const id = identity(pin, step);
+  if (!(buffer instanceof ArrayBuffer)) throw new Error('fast state must be an ArrayBuffer');
+  const head = new TextEncoder().encode(id.pin + ':' + id.step + ':');
+  const bytes = new Uint8Array(head.length + buffer.byteLength);
+  bytes.set(head);
+  bytes.set(new Uint8Array(buffer), head.length);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (!globalThis.indexedDB) return reject(new Error('IndexedDB is unavailable'));
+    const req = indexedDB.open(DB, VERSION);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'sessionKey' });
+    };
+    req.onsuccess = () => { req.result.onversionchange = () => req.result.close(); resolve(req.result); };
+    req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+    req.onblocked = () => reject(new Error('IndexedDB upgrade is blocked'));
+  });
+}
+function txDone(tx) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('IndexedDB transaction failed'));
+    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+  });
+}
+export async function saveHebbianFastState({ sessionKey = DEFAULT_SESSION_KEY, checkpointPin, stepCount, fastState }) {
+  if (typeof sessionKey !== 'string' || !sessionKey.trim()) throw new Error('invalid session key');
+  const id = identity(checkpointPin, stepCount);
+  const typed = fastState instanceof Float32Array ? fastState : Float32Array.from(fastState || []);
+  if (!typed.length || !typed.every(Number.isFinite)) throw new Error('fast state must be a non-empty finite Float32Array');
+  const buffer = typed.buffer.slice(typed.byteOffset, typed.byteOffset + typed.byteLength);
+  const sha256 = await hashState(id.pin, id.step, buffer);
+  const db = await openDB();
+  try {
+    const tx = db.transaction(STORE, 'readwrite'), done = txDone(tx);
+    tx.objectStore(STORE).put({ sessionKey, checkpointPin: id.pin, stepCount: id.step, length: typed.length, buffer, sha256, updatedAt: new Date().toISOString() });
+    await done;
+    return { sessionKey, checkpointPin: id.pin, stepCount: id.step, sha256, length: typed.length };
+  } finally { db.close(); }
+}
+export async function restoreHebbianFastState({ sessionKey = DEFAULT_SESSION_KEY, expectedCheckpointPin = null } = {}) {
+  if (typeof sessionKey !== 'string' || !sessionKey.trim()) throw new Error('invalid session key');
+  const db = await openDB();
+  let record;
+  try {
+    const tx = db.transaction(STORE, 'readonly'), done = txDone(tx), req = tx.objectStore(STORE).get(sessionKey);
+    const result = new Promise((resolve, reject) => {
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error('IndexedDB read failed'));
+    });
+    [record] = await Promise.all([result, done]);
+  } finally { db.close(); }
+  if (!record) return { status: 'EMPTY', fastState: null };
+  if (expectedCheckpointPin !== null && Number(record.checkpointPin) !== Number(expectedCheckpointPin)) return { status: 'PIN_MISMATCH', fastState: null };
+  if (!(record.buffer instanceof ArrayBuffer) || !Number.isSafeInteger(record.length) || record.length < 1 ||
+      record.buffer.byteLength !== record.length * Float32Array.BYTES_PER_ELEMENT) return { status: 'TAMPER_DETECTED', fastState: null };
+  let actual;
+  try { actual = await hashState(record.checkpointPin, record.stepCount, record.buffer); }
+  catch { return { status: 'TAMPER_DETECTED', fastState: null }; }
+  if (actual !== record.sha256) return { status: 'TAMPER_DETECTED', fastState: null };
+  const fastState = new Float32Array(record.buffer.slice(0));
+  if (!fastState.every(Number.isFinite)) return { status: 'TAMPER_DETECTED', fastState: null };
+  return { status: 'OK', checkpointPin: record.checkpointPin, stepCount: record.stepCount, sha256: actual, fastState };
+}
