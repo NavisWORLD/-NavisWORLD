@@ -1,4 +1,4 @@
-const RECEIPT_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/emeth/phase2-her54-sensorium/live/zeref_pin_weights.json";
+const RECEIPT_URL = "./live/zeref_pin_weights.json";
 const POLL_MS = 30000;
 const FRESH_MS = 10 * 60 * 1000;
 let lastReceipt = null;
@@ -49,7 +49,17 @@ function render(data, networkFailure = false) {
   setText("h54", fmt(m.H54_final));
   setText("h8", fmt(m.H8_final));
   setText("condition", fmt(m.condition54_max_abs));
-  setText("gates", phase.status === "PASS" ? "6 / 6 PASS" : "Not verified");\n  const matrix = phase.python_matrix;\n  if (matrix && typeof matrix === "object" && ["3.10", "3.11", "3.12"].every(v => matrix[v] && matrix[v].conclusion === "success")) {\n    setText("matrix", "3 versions PASS");\n    setText("matrix-detail", ["3.10", "3.11", "3.12"].map(v => v + ": " + matrix[v].passed + " passed").join(" | "));\n  } else {\n    setText("matrix", "Not verified");\n    setText("matrix-detail", "Separate Product CI matrix receipt required");\n  }
+  setText("gates", phase.status === "PASS" ? "6 / 6 PASS" : "Not verified");
+
+  const matrix = phase.python_matrix;
+  if (matrix && typeof matrix === "object" && ["3.10", "3.11", "3.12"].every(v => matrix[v] && matrix[v].conclusion === "success")) {
+    setText("matrix", "3 versions PASS");
+    setText("matrix-detail", ["3.10", "3.11", "3.12"].map(v => v + ": " + matrix[v].passed + " passed").join(" | "));
+  } else {
+    setText("matrix", "Not verified");
+    setText("matrix-detail", "Separate Product CI matrix receipt required");
+  }
+
   if (data.run_url) {
     const a = document.createElement("a");
     a.href = data.run_url;
@@ -62,6 +72,7 @@ function render(data, networkFailure = false) {
   setText("timestamp", data.generated_at_utc || "Unavailable");
   setText("source", data.source || "Unavailable");
   setText("receipt-status", data.title || "HER54 receipt loaded");
+
   const age = Date.now() - Date.parse(data.generated_at_utc || "");
   const fresh = !networkFailure && Number.isFinite(age) && age >= 0 && age < FRESH_MS;
   el("fresh-dot").className = "dot " + (fresh ? "fresh" : "offline");
