@@ -59,8 +59,9 @@
       const d = await r.json();
       const hb = d.heartbeat || {}, di = d.diary || {}, sp = d.spark || {}, br = d.brain || {};
       $('status').textContent = 'tick ' + v(hb.recorded_tick) + ' (' + short(hb.label) + ') · ' + v(di.mood) + ' (' + short(di.label) + ') · spark ' + v(sp.state) + ' (' + short(sp.label) + ')';
-      liveStep = Number.isInteger(br.live_step) ? br.live_step : null;
-      $('growth').textContent = 'growth: brain step ' + v(br.live_step) + ' (PINNED) · as of ' + v(d.fetched_at);
+      liveStep = Number.isInteger(br.pin_step) ? br.pin_step : (Number.isInteger(br.live_step) ? br.live_step : null);
+      const servedStep = manifest && manifest.provenance ? manifest.provenance.training_steps : null;
+      $('growth').textContent = 'approved public pin step ' + v(br.pin_step) + ' · browser checkpoint step ' + v(servedStep) + ' · checked ' + v(d.fetched_at);
       const e = ((hb.signals || {}).energy);
       if (typeof e === 'number') document.documentElement.style.setProperty('--breath', Math.min(9, Math.max(3, 9 - 0.06 * e)).toFixed(2) + 's');
     } catch (err) {
