@@ -65,7 +65,11 @@ jobs:
             --repo NavisWORLD/The-beast-box- \
             --name zeref-her54-live-receipt \
             --dir incoming
-          test -s incoming/zeref_pin_weights.json
+          RECEIPT=$(find incoming -type f -name zeref_pin_weights.json -print -quit)
+          test -n "$RECEIPT"
+          mkdir -p incoming/normalized
+          cp "$RECEIPT" incoming/normalized/zeref_pin_weights.json
+          mv incoming/normalized/zeref_pin_weights.json incoming/zeref_pin_weights.json
 
       - name: Validate receipt and publish atomically
         env:
