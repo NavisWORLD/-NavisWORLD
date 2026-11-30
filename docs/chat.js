@@ -124,6 +124,45 @@
   }
   bGo.addEventListener('click', () => { load().catch(() => {}); });
 
+  // Keep the browser brain aligned with the approved public pin. The currently running
+  // session stays active while a candidate is downloaded, hash-checked, and initialized.
+  // Swap only after the new ONNX session is ready; conversation history remains untouched.
+  const PIN_POLL_MS = 60 * 1000;
+  let pinRefreshBusy = false;
+  async function refreshApprovedPin() {
+    if (pinRefreshBusy || busy || !brain || !manifest) return;
+    pinRefreshBusy = true;
+    try {
+      const mod = await import('./zeref-brain/brain.mjs');
+      const candidate = await mod.readManifest();
+      const currentSha = manifest.onnx.sha256;
+      if (candidate.onnx.sha256 === currentSha) return;
+      const oldStep = manifest.provenance.training_steps;
+      const nextStep = candidate.provenance.training_steps;
+      if (!Number.isInteger(nextStep) || nextStep <= oldStep) {
+        throw new Error('new manifest is not a forward checkpoint pin');
+      }
+      bLine.textContent = 'A newer approved checkpoint is available (step ' + nextStep + '). Verifying it before switching…';
+      const nextBrain = await mod.loadBrain(candidate, (p) => {
+        bLine.textContent = 'Preparing Zeref step ' + nextStep + ': ' + p.phase +
+          (p.total ? ' · ' + mb(p.loaded) + ' / ' + mb(p.total) : '');
+      });
+      // Atomic reference swap: in-flight replies are never redirected to a half-loaded model.
+      brain = nextBrain;
+      manifest = candidate;
+      bLine.textContent = 'Zeref is now running approved checkpoint step ' + nextStep +
+        ' · sha256 ' + nextBrain.sha256.slice(0, 12) + ' verified · browser session updated';
+      send.disabled = false;
+    } catch (err) {
+      // Keep the old, working brain. Never label a failed candidate as live.
+      bLine.textContent = 'Zeref remains on his previous verified checkpoint. New pin was not loaded: ' +
+        (err && err.message ? err.message : 'verification failed');
+    } finally {
+      pinRefreshBusy = false;
+    }
+  }
+  setInterval(refreshApprovedPin, PIN_POLL_MS);
+
   // Long text (a story, a teaching page) is more than one message can carry. It is never cut and
   // never sent in pieces from here: it goes in through his feed, where the engine reads it in small
   // pieces over many ticks. The text stays in the box so nothing typed is lost.
