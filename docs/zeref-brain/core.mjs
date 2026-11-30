@@ -60,13 +60,15 @@ export function applyRules(logits, gen) {
 export function argmax(a) { let m = 0; for (let j = 1; j < a.length; j++) if (a[j] > a[m]) m = j; return m; }
 
 // session: an onnxruntime InferenceSession of the step graph; dims: manifest.dims.
-export async function generate(ort, session, dims, promptIds, { maxNewTokens = MAX_NEW_TOKENS, onPiece, pick = null } = {}) {
+export async function generate(ort, session, dims, promptIds, { maxNewTokens = MAX_NEW_TOKENS, onPiece, pick = null, initialFastState = null } = {}) {
   const { n_layers: L, n_heads: H, head_dim: Dh, state_width: W, hebbian_dim: n, eos_id } = dims;
   if (promptIds.length + maxNewTokens > dims.max_seq_len) throw new Error('context limit exceeded');
+  const fastValues = initialFastState == null ? new Float32Array(n * n) : Float32Array.from(initialFastState);
+  if (fastValues.length !== n * n || !fastValues.every(Number.isFinite)) throw new Error('invalid persisted Hebbian fast-state vector');
   let pk = new ort.Tensor('float32', new Float32Array(0), [L, 1, H, 0, Dh]);
   let pv = new ort.Tensor('float32', new Float32Array(0), [L, 1, H, 0, Dh]);
   let ps = new ort.Tensor('float32', new Float32Array(0), [L, 1, 0, W]);
-  let fast = new ort.Tensor('float32', new Float32Array(n * n), [1, n, n]);
+  let fast = new ort.Tensor('float32', fastValues, [1, n, n]);
   let logits = null;
   const step = async (ts) => {
     const o = await session.run({ ids: new ort.Tensor('int64', BigInt64Array.from(ts.map(BigInt)), [1, ts.length]), pk, pv, ps, fast });
@@ -82,7 +84,9 @@ export async function generate(ort, session, dims, promptIds, { maxNewTokens = M
     if (t === eos_id) break;
     await step([t]);
   }
-  return gen;
+  const fastState = Float32Array.from(fast.data);
+  for (const tensor of [pk, pv, ps, fast]) if (tensor && tensor.dispose) try { tensor.dispose(); } catch { /* cpu tensor */ }
+  return { tokenIds: gen, fastState };
 }
 
 // One turn: history is [{role:'user'|'assistant', content}], text is the visitor's words.
@@ -91,6 +95,7 @@ export async function reply(ort, session, dims, tokenizer, history, text, opts =
   const messages = assembleMessages(history, text, (s) => tokenizer.encode(s, true).length, maxPromptTokens);
   const promptIds = tokenizer.encode(formatPrompt(messages), true);
   const dice = opts.makePick ? await opts.makePick(promptIds) : null; // null = greedy
-  const gen = await generate(ort, session, dims, promptIds, { ...opts, pick: dice ? dice.pick : null });
-  return { text: tokenizer.decode(gen), messages, promptIds, tokenIds: gen, receipt: dice ? dice.receipt : { mode: 'greedy' } };
+  const generated = await generate(ort, session, dims, promptIds, { ...opts, pick: dice ? dice.pick : null });
+  return { text: tokenizer.decode(generated.tokenIds), messages, promptIds, tokenIds: generated.tokenIds,
+    fastState: generated.fastState, receipt: dice ? dice.receipt : { mode: 'greedy' } };
 }
