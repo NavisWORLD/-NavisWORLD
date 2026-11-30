@@ -7,6 +7,7 @@ export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
 import { reply } from './core.mjs';
 import { loadRecord } from './qrec.mjs';
+import { loadHebbianState, saveHebbianState } from './adaptive-state.mjs';
 
 const BASE = new URL('./', import.meta.url);
 const CACHE = 'zeref-brain-v1';
@@ -101,9 +102,24 @@ export async function loadBrain(man, onProgress = () => {}) {
   const session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled' });
   const cached = from === 'download' ? await storeModel(man, buf) : true;
   buf = null;
+  let adaptive = await loadHebbianState(man.dims.hebbian_dim, man.provenance.checkpoint_sha256);
   return {
     manifest: man, from, cached, seconds: (performance.now() - t0) / 1000,
     sha256: man.onnx.sha256, record, recordError,
-    talk: (history, text, opts) => reply(ort, session, man.dims, tokenizer, history, text, opts),
+    adaptiveState: { restored: adaptive.restored, turn: adaptive.turn, sha256: adaptive.sha256,
+      checkpointChanged: Boolean(adaptive.checkpointChanged) },
+    talk: async (history, text, opts = {}) => {
+      const result = await reply(ort, session, man.dims, tokenizer, history, text,
+        { ...opts, initialFastState: adaptive.values });
+      try {
+        const saved = await saveHebbianState({ dim: man.dims.hebbian_dim,
+          checkpointSha256: man.provenance.checkpoint_sha256, values: result.fastState, previous: adaptive });
+        adaptive = { ...saved, restored: true };
+        return { ...result, adaptiveState: { persisted: true, turn: saved.turn, sha256: saved.sha256 } };
+      } catch (err) {
+        return { ...result, adaptiveState: { persisted: false,
+          error: err && err.message ? err.message : 'adaptive state persistence failed' } };
+      }
+    },
   };
 }
