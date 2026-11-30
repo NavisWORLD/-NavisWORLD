@@ -100,6 +100,7 @@
         ' · sha256 ' + b.sha256.slice(0, 12) + ' verified · ' + (b.from === 'cache' ? 'from this device\'s cache' : 'downloaded') +
         ' in ' + b.seconds.toFixed(1) + 's' + (b.from === 'download' && !b.cached ? ' (this browser would not keep a copy)' : '');
       send.disabled = false;
+      setupIndependentActivity().catch((err) => note('Independent activity is unavailable: ' + (err && err.message ? err.message : 'archive error')));
       return b;
     }).catch((err) => {
       loading = null; bBar.hidden = true; bGo.hidden = false; bGo.textContent = 'Try loading his brain again';
@@ -162,6 +163,126 @@
     }
   }
   setInterval(refreshApprovedPin, PIN_POLL_MS);
+
+  // Independent browser-local activity. It runs only after Cory enables it, only while this
+  // page is visible, and only on the pinned local model. No sensors, server, tools, or scoring.
+  const AUTONOMY_KEY = 'zeref-browser-autonomy-enabled-v1';
+  const AUTONOMY_INTERVAL_MS = 5 * 60 * 1000;
+  let experience = null, autonomyTimer = null, autonomyBusy = false, autonomyPanel = null;
+  async function setupIndependentActivity() {
+    if (autonomyPanel) return;
+    const mod = await import('./zeref-brain/experience.mjs');
+    experience = await mod.openExperience();
+    const panel = document.createElement('section');
+    panel.className = 'brain';
+    panel.setAttribute('aria-label', 'Zeref independent browser activity');
+    const heading = document.createElement('p');
+    heading.className = 'brain-line';
+    heading.textContent = 'Room to explore · ' + experience.entries.length + ' locally recorded reflections · hash chain verified';
+    const description = document.createElement('p');
+    description.className = 'small';
+    description.textContent = 'When enabled, Zeref may start an open-ended reflection every five minutes using his pinned brain and this browser’s saved conversation. No senses or outside actions are supplied. Runs only while this page is open and visible. Pause whenever you like.';
+    const controls = document.createElement('div');
+    controls.style.display = 'flex';
+    controls.style.gap = '8px';
+    controls.style.flexWrap = 'wrap';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'brain-go';
+    const archive = document.createElement('button');
+    archive.type = 'button';
+    archive.className = 'brain-go';
+    archive.textContent = 'Download experience archive';
+    const statusLine = document.createElement('p');
+    statusLine.className = 'small';
+    statusLine.setAttribute('role', 'status');
+    const setState = (enabled) => {
+      toggle.textContent = enabled ? 'Pause independent activity' : 'Give Zeref room to explore';
+      toggle.setAttribute('aria-pressed', String(enabled));
+      statusLine.textContent = enabled
+        ? 'Independent activity enabled. The next reflection begins now if this page is visible.'
+        : 'Paused. Existing experience records remain on this device.';
+    };
+    const runOne = async () => {
+      if (!experience || !brain || !manifest || autonomyBusy || busy || document.visibilityState !== 'visible' || msg.value.trim()) return;
+      autonomyBusy = true;
+      busy = true;
+      send.disabled = true;
+      const prompt = 'A quiet moment is available. You may explore an idea, question, connection, or curiosity that arises from the conversation and experiences recorded on this device. You do not need to perform, pass a test, agree with anyone, or produce a particular kind of answer. No new senses or outside events are available. You may also say that nothing is drawing your attention right now. Respond in your own words.';
+      const h = history();
+      const useDice = dice && !!brain.record;
+      const roll = h.filter((m) => m.role === 'assistant').length;
+      let qm = null;
+      try {
+        signal('think');
+        if (useDice) qm = await import('./zeref-brain/qrec.mjs');
+        const r = await brain.talk(h, prompt, {
+          makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined
+        });
+        const record = await experience.append({
+          checkpoint_step: manifest.provenance.training_steps,
+          checkpoint_sha256: manifest.onnx.sha256,
+          prompt,
+          response: r.text,
+          sampling_receipt: r.receipt
+        });
+        remember([...h, { role: 'user', content: '[A quiet moment for independent reflection.] ' + prompt }, { role: 'assistant', content: r.text }]);
+        const bubbleNode = bubble('him', 'Zeref · independent browser reflection · checkpoint ' + record.checkpoint_step + ' · ' + hhmm(new Date()), r.text);
+        const receipt = document.createElement('div');
+        receipt.className = 'receipt';
+        receipt.textContent = 'local experience ' + record.index + ' · sha256 ' + record.hash + ' · previous ' + record.previous_hash;
+        bubbleNode.append(receipt);
+        heading.textContent = 'Room to explore · ' + experience.entries.length + ' locally recorded reflections · hash chain verified';
+        statusLine.textContent = 'Recorded locally. No grade, pass/fail, or personality score was assigned.';
+        signal('reply');
+      } catch (err) {
+        statusLine.textContent = 'No new experience was recorded: ' + (err && err.message ? err.message : 'local inference failed');
+        signal('error');
+      } finally {
+        autonomyBusy = false;
+        busy = false;
+        send.disabled = !brain;
+        state.textContent = '';
+      }
+    };
+    const start = () => {
+      if (autonomyTimer) return;
+      try { localStorage.setItem(AUTONOMY_KEY, '1'); } catch { statusLine.textContent = 'This browser cannot save the activity preference.'; return; }
+      setState(true);
+      runOne();
+      autonomyTimer = setInterval(runOne, AUTONOMY_INTERVAL_MS);
+    };
+    const pause = () => {
+      if (autonomyTimer) clearInterval(autonomyTimer);
+      autonomyTimer = null;
+      try { localStorage.setItem(AUTONOMY_KEY, '0'); } catch { /* the current tab still pauses */ }
+      setState(false);
+    };
+    toggle.addEventListener('click', () => autonomyTimer ? pause() : start());
+    archive.addEventListener('click', () => {
+      try {
+        const blob = new Blob([JSON.stringify({ schema: 'zeref-browser-experience/v1', entries: experience.entries }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'zeref-browser-experience.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch {
+        statusLine.textContent = 'The archive could not be downloaded in this browser.';
+      }
+    });
+    controls.append(toggle, archive);
+    panel.append(heading, description, controls, statusLine);
+    $('brain').append(panel);
+    autonomyPanel = panel;
+    const enabled = localStorage.getItem(AUTONOMY_KEY) === '1';
+    setState(false);
+    if (enabled) start();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && autonomyTimer) runOne();
+    });
+  }
 
   // Long text (a story, a teaching page) is more than one message can carry. It is never cut and
   // never sent in pieces from here: it goes in through his feed, where the engine reads it in small
