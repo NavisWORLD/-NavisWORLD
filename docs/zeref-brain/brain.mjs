@@ -7,6 +7,7 @@ export { ort };
 import { ZerefTokenizer } from './tokenizer.mjs';
 import { reply } from './core.mjs';
 import { loadRecord } from './qrec.mjs';
+import { restoreHebbianFastState, saveHebbianFastState } from './adaptive-state.mjs';
 
 const BASE = new URL('./', import.meta.url);
 const CACHE = 'zeref-brain-v1';
@@ -101,9 +102,42 @@ export async function loadBrain(man, onProgress = () => {}) {
   const session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled' });
   const cached = from === 'download' ? await storeModel(man, buf) : true;
   buf = null;
+  const sessionKey = 'bb-deada969';
+  const restored = await restoreHebbianFastState({
+    sessionKey,
+    expectedCheckpointPin: man.provenance.training_steps,
+  });
+  let adaptiveFastState = restored.status === 'OK'
+    ? restored.fastState
+    : new Float32Array(man.dims.hebbian_dim * man.dims.hebbian_dim);
+  let adaptiveStepCount = restored.status === 'OK' ? restored.stepCount : 0;
   return {
     manifest: man, from, cached, seconds: (performance.now() - t0) / 1000,
     sha256: man.onnx.sha256, record, recordError,
-    talk: (history, text, opts) => reply(ort, session, man.dims, tokenizer, history, text, opts),
+    adaptiveState: {
+      restored: restored.status === 'OK',
+      status: restored.status,
+      turn: adaptiveStepCount,
+      sha256: restored.status === 'OK' ? restored.sha256 : null,
+    },
+    talk: async (history, text, opts = {}) => {
+      const result = await reply(ort, session, man.dims, tokenizer, history, text,
+        { ...opts, initialFastState: adaptiveFastState });
+      try {
+        const nextStepCount = adaptiveStepCount + 1;
+        const saved = await saveHebbianFastState({
+          sessionKey,
+          checkpointPin: man.provenance.training_steps,
+          stepCount: nextStepCount,
+          fastState: result.fastState,
+        });
+        adaptiveFastState = Float32Array.from(result.fastState);
+        adaptiveStepCount = nextStepCount;
+        return { ...result, adaptiveState: { persisted: true, turn: nextStepCount, sha256: saved.sha256 } };
+      } catch (err) {
+        return { ...result, adaptiveState: { persisted: false,
+          error: err && err.message ? err.message : 'adaptive state persistence failed' } };
+      }
+    },
   };
 }
