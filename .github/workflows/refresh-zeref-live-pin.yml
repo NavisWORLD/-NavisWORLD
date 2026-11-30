@@ -52,6 +52,11 @@ jobs:
           echo "SOURCE_RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
           gh run watch "$RUN_ID" --repo NavisWORLD/The-beast-box- --exit-status
 
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
+
       - name: Download generated receipt artifact
         env:
           GH_TOKEN: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
@@ -61,11 +66,6 @@ jobs:
             --name zeref-her54-live-receipt \
             --dir incoming
           test -s incoming/zeref_pin_weights.json
-
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          token: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
 
       - name: Validate receipt and publish atomically
         env:
