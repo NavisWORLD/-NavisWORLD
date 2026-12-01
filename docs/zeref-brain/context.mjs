@@ -77,9 +77,14 @@ export function retrieveKnowledge(bank, query, { k = MAX_PASSAGES } = {}) {
     version: entry.version ?? null, score: Number(score.toFixed(3)),
   }));
 }
-export function formatKnowledgeContext(hits) {
+export function formatKnowledgeContext(hits, query = '') {
   const used = Array.isArray(hits) ? hits : [];
-  return used.map(h => '[' + h.title + ' | ' + h.id + ' | ' + h.source + ' | ' + h.license + '] ' + h.excerpt).join('\n');
+  const asciiIntent = /\\b(ascii|draw|drawing|sketch|diagram|text art)\\b/i.test(String(query));
+  const guidance = asciiIntent
+    ? 'Task skill: the user asked for text-based art. Create the requested picture with printable ASCII characters, preserve spacing in a code block, make it recognizable, and follow requested edits. Do not replace the drawing with a description.'
+    : 'Conversation skill: answer the user\'s actual request directly, use the recent conversation for continuity, and distinguish sourced facts from uncertainty.';
+  const notes = used.map(h => '[' + h.title + ' | ' + h.id + ' | ' + h.source + ' | ' + h.license + '] ' + h.excerpt);
+  return [guidance, ...notes].join('\\n');
 }
 export function knowledgeReceipt(hits) {
   return (Array.isArray(hits) ? hits : []).map(h => h.title + ' · ' + h.id + ' · ' + h.source + ' · ' + h.license);
