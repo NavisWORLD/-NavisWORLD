@@ -349,7 +349,17 @@ check("raw.githubusercontent.com" in (rb / "index.html").read_text().split("Cont
 import hashlib as _hl, json as _js, shutil as _sh, subprocess as _sp
 live_js = _js.loads((root / "zeref" / "live.json").read_text(encoding="utf-8"))
 seed_js = _js.loads((rb / "motion-seed.json").read_text(encoding="utf-8"))
-check(seed_js.get("fetched_at") == live_js.get("fetched_at") and seed_js.get("heartbeat", {}).get("recorded_tick") == live_js.get("heartbeat", {}).get("recorded_tick"), "motion-seed matches live.json recorded fields")
+# The motion seed is a committed snapshot and can be older than the auto-updating live card.
+# Verify shared recorded identity/state fields and that its diary tick is not from the future.
+seed_diary = seed_js.get("diary", {})
+live_diary = live_js.get("diary", {})
+seed_brain = seed_js.get("brain", {})
+live_brain = live_js.get("brain", {})
+check(seed_js.get("schema") == "navisworld-zeref-spark-motion-seed/v1" and seed_js.get("source") == "zeref/live.json", "motion-seed schema/source")
+check(seed_js.get("heartbeat", {}).get("recorded_tick") == live_js.get("heartbeat", {}).get("recorded_tick"), "motion-seed heartbeat recorded field")
+check(seed_diary.get("tick", 0) > 0 and seed_diary.get("tick", 0) <= live_diary.get("tick", 0), "motion-seed diary snapshot is valid and not ahead of live card")
+check(seed_diary.get("stage_name") == live_diary.get("stage_name") and seed_diary.get("place") == live_diary.get("place"), "motion-seed shares recorded diary location/stage")
+check(seed_brain.get("pin_step") == live_brain.get("pin_step") and seed_brain.get("pin_sha_prefix") == live_brain.get("pin_sha_prefix"), "motion-seed matches canonical pinned brain")
 check(_sh.which("node"), "node is available to run the motion planner")
 probe = r"""
 import { canonicalSeed, planFromHex, poseAt } from './docs/robot/motion.mjs';
