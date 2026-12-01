@@ -13,14 +13,14 @@ let cachedFeed = null, cachedFeedAt = 0, feedPending = null;
 
 const STOP = new Set(['about','after','again','also','and','are','because','been','being','between','could','does','each','from','have','here','into','just','more','most','only','other','over','same','some','such','than','that','their','them','then','there','these','they','this','those','through','under','very','want','what','when','where','which','while','with','would','your']);
 function tokens(value) {
-  return String(value || '').toLocaleLowerCase().match(/[\\p{L}\\p{N}]{2,}/gu)?.filter(t => !STOP.has(t)) || [];
+  return String(value || '').toLocaleLowerCase().match(/[\p{L}\p{N}]{2,}/gu)?.filter(t => !STOP.has(t)) || [];
 }
 function excerpt(value) {
-  const text = String(value || '').replace(/\\s+/g, ' ').trim();
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
   if (text.length <= MAX_PASSAGE_CHARS) return text;
   const head = text.slice(0, MAX_PASSAGE_CHARS);
   const stop = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
-  return (stop > 100 ? head.slice(0, stop + 1) : head.replace(/\\s+\\S*$/, '')).trim();
+  return (stop > 100 ? head.slice(0, stop + 1) : head.replace(/\s+\S*$/, '')).trim();
 }
 async function readJson(url, label) {
   const response = await fetch(url, { cache: 'no-cache' });
@@ -137,13 +137,13 @@ export function retrieveApprovedFeed(feed, query, { k = MAX_FEED_PASSAGES } = {}
 export function formatKnowledgeContext(bankHits, feedHits, query = '') {
   const bank = Array.isArray(bankHits) ? bankHits : [];
   const feed = Array.isArray(feedHits) ? feedHits : [];
-  const asciiIntent = /\\b(ascii|draw|drawing|sketch|diagram|text art)\\b/i.test(String(query));
+  const asciiIntent = /\b(ascii|draw|drawing|sketch|diagram|text art)\b/i.test(String(query));
   const guidance = asciiIntent
     ? 'Task skill: the user asked for text-based art. Create the requested picture with printable ASCII characters, preserve spacing in a code block, make it recognizable, and follow requested edits. Do not replace the drawing with a description.'
     : 'Conversation skill: answer the user\'s actual request directly, use the recent conversation for continuity, and distinguish sourced facts from uncertainty.';
   const feedNotes = feed.map(h => '[APPROVED READING FEED | READ, NOT TRAINED | ' + h.title + ' | ' + h.source + ' | ' + h.license + ' | sha256 ' + h.sha256 + '] ' + h.excerpt);
   const bankNotes = bank.map(h => '[OPEN-LICENSE KNOWLEDGE | ' + h.title + ' | ' + h.id + ' | ' + h.source + ' | ' + h.license + '] ' + h.excerpt);
-  return [guidance, ...feedNotes, ...bankNotes].join('\\n').slice(0, 2200);
+  return [guidance, ...feedNotes, ...bankNotes].join('\n').slice(0, 2200);
 }
 export function knowledgeReceipt(bankHits, feedHits) {
   const feed = (Array.isArray(feedHits) ? feedHits : []).map(h => 'READ, NOT TRAINED · ' + h.title + ' · ' + h.source + ' · ' + h.license + ' · sha256 ' + h.sha256.slice(0, 12));
