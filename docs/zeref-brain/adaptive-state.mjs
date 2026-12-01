@@ -3,7 +3,7 @@
 const DB = 'zeref_session_context_v1';
 const VERSION = 2;
 const STORE = 'hebbian_fast_state';
-const DEFAULT_SESSION_KEY = 'default';
+const DEFAULT_SESSION_KEY = 'bb-deada969';
 
 function identity(pinValue, stepValue) {
   const pin = Number(pinValue), step = Number(stepValue);
