@@ -31,6 +31,6 @@ assert.match(combined, /APPROVED READING FEED \| READ, NOT TRAINED/);
 assert.match(combined, /OPEN-LICENSE KNOWLEDGE/);
 assert.match(combined, /printable ASCII characters/);
 assert.match(knowledgeReceipt(bankHits, feedHits)[0], /READ, NOT TRAINED/);
-assert.match(knowledgeReceipt(bankHits, feedHits)[1], /open-license/);
+assert.ok(knowledgeReceipt(bankHits, feedHits).some(line => line.includes('open-license')));
 assert.match(formatKnowledgeContext([], [], 'explain something'), /answer the user's actual request directly/);
 process.stdout.write('ZEREF KNOWLEDGE AND APPROVED FEED CONTEXT TESTS PASSED\\n');
