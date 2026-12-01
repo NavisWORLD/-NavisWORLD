@@ -272,11 +272,24 @@
       let contextInfo = { text: '', sources: [], error: null };
       try {
         knowledgeModule = knowledgeModule || await import('./zeref-brain/context.mjs');
-        const bank = await knowledgeModule.loadKnowledgeBank();
-        const hits = knowledgeModule.retrieveKnowledge(bank, text);
-        contextInfo = { text: knowledgeModule.formatKnowledgeContext(hits, text), sources: knowledgeModule.knowledgeReceipt(hits), error: null };
+        const [bankResult, feedResult] = await Promise.allSettled([
+          knowledgeModule.loadKnowledgeBank(),
+          knowledgeModule.loadApprovedFeed(),
+        ]);
+        const bankHits = bankResult.status === 'fulfilled'
+          ? knowledgeModule.retrieveKnowledge(bankResult.value, text) : [];
+        const feedHits = feedResult.status === 'fulfilled'
+          ? knowledgeModule.retrieveApprovedFeed(feedResult.value, text) : [];
+        const errors = [];
+        if (bankResult.status === 'rejected') errors.push(bankResult.reason && bankResult.reason.message ? bankResult.reason.message : 'knowledge bank unavailable');
+        if (feedResult.status === 'rejected') errors.push(feedResult.reason && feedResult.reason.message ? feedResult.reason.message : 'approved feed unavailable');
+        contextInfo = {
+          text: knowledgeModule.formatKnowledgeContext(bankHits, feedHits, text),
+          sources: knowledgeModule.knowledgeReceipt(bankHits, feedHits),
+          error: errors.join('; ') || null,
+        };
       } catch (err) {
-        contextInfo.error = err && err.message ? err.message : 'knowledge bank unavailable';
+        contextInfo.error = err && err.message ? err.message : 'knowledge context unavailable';
       }
       const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text, maxNewTokens: /\b(ascii|draw|drawing|sketch|diagram|text art)\b/i.test(text) ? 160 : 64 });
       await remember([...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }]);
@@ -296,8 +309,8 @@
       b.append(ar);
       const kr = document.createElement('div'); kr.className = 'receipt';
       kr.textContent = contextInfo.sources.length
-        ? 'approved open-license knowledge context: ' + contextInfo.sources.join(' · ')
-        : (contextInfo.error ? 'knowledge context unavailable: ' + contextInfo.error : 'knowledge context: no strong source match');
+        ? 'retrieved context: ' + contextInfo.sources.join(' · ')
+        : (contextInfo.error ? 'context source unavailable: ' + contextInfo.error : 'retrieved context: no strong source match');
       b.append(kr);
       if (r.text.trim() === '') note('He produced no words this turn (an empty reply). Nothing was put in his place.');
       signal('reply');
