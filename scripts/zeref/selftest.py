@@ -199,7 +199,7 @@ check("useCache: false" in _pp and "reply(ort, session" in _pp and "parity-refer
       "replay test page: measure-only, greedy, same-origin, never replaces the chat's cached brain")
 import hashlib as _hl, subprocess as _sp
 _ctxv = _sp.run(["node", "scripts/test_zeref_context.mjs"], cwd=root, text=True, capture_output=True)
-check(_ctxv.returncode == 0 and _ctxv.stdout.startswith("ZEREF KNOWLEDGE CONTEXT TESTS PASSED"), f"knowledge retrieval and ASCII guidance: {_ctxv.stdout.strip()} {_ctxv.stderr.strip()[:200]}")
+check(_ctxv.returncode == 0 and _ctxv.stdout.startswith("ZEREF KNOWLEDGE AND APPROVED FEED CONTEXT TESTS PASSED"), f"knowledge retrieval and ASCII guidance: {_ctxv.stdout.strip()} {_ctxv.stderr.strip()[:200]}")
 # Quantum-record dice (Cory 2026-11-21 7:00 PM CT: default ON, ?greedy=1 / toggle for the old reply).
 _qjs = (brain_dir / "qrec.mjs").read_text(encoding="utf-8")
 _qraw = (brain_dir / "quantum-record.json").read_bytes()
@@ -318,7 +318,7 @@ form_yml = (root / ".github" / "ISSUE_TEMPLATE" / "feed-zeref.yml").read_text()
 check("I have the right to share this" in form_yml and "required: true" in form_yml and "Public domain" in form_yml, "Feed Zeref form")
 check("import random" not in Path(fd.__file__).read_text() and "embedding" not in Path(fd.__file__).read_text().lower().replace("no embeddings", ""), "feed: no randomness, no embeddings")
 ctxjs = (brain_dir / "context.mjs").read_text(encoding="utf-8")
-check("const FEED = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json';" in js and "READ, NOT TRAINED" in js and "context.mjs" in js and "retrieveKnowledge" in js and "contextText: contextInfo.text" in js and "approved open-license knowledge context" in js and "apps/beastbox-cloud/public/knowledge-bank/bank.json" in ctxjs and "license" in ctxjs and "source" in ctxjs, "Pages chat retrieves source-labelled open-license knowledge into local inference")
+check("const FEED = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json';" in js and "READ, NOT TRAINED" in js and "context.mjs" in js and "retrieveKnowledge" in js and "retrieveApprovedFeed" in js and "loadApprovedFeed" in js and "contextText: contextInfo.text" in js and "retrieved context: " in js and "apps/beastbox-cloud/public/knowledge-bank/bank.json" in ctxjs and "zeref/feed/index/index.json" in ctxjs and "READ, NOT TRAINED" in ctxjs and "license" in ctxjs and "source" in ctxjs, "Pages chat retrieves approved-feed and open-license context into local inference")
 check("Azure" not in ctxjs and "bb-deada969" not in ctxjs, "browser knowledge retrieval never accesses private owner storage or mixes identity keys")
 
 # Zeref Spark 3D (docs/robot): real CAD, recorded-state motion, credited, light enough for a phone
