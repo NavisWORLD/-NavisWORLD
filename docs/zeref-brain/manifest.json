@@ -2,10 +2,10 @@
  "schema": "zeref-browser-brain-v1",
  "provenance": {
   "pin_file": "The-beast-box-/apps/beastbox-cloud/lib/rawrphos-public-pin.json",
-  "training_steps": 45744,
-  "checkpoint_sha256": "0f29d5c33828b591891f993d507a22afb04c4fca4d25ebb32dffb9c6b4304233",
-  "release_tag": "zeref-006-cycle-86-0f29d5c33828",
-  "release_asset_sha256": "8a9723244b337ec7bc3143a236e32e6d43da9d9673c77717ad04303c03c1075c",
+  "training_steps": 48304,
+  "checkpoint_sha256": "84fae433b0639b3b9bc19dd787e3d4961854c35e73824116d931763bcab5cdd4",
+  "release_tag": "zeref-006-cycle-94-84fae433b063",
+  "release_asset_sha256": "6194f4eb1747f187e88d0786dc7148e2d5394fe1c1e339ada98f8792fb367489",
   "exporter": "The-beast-box-/scripts/zeref_onnx_export.py",
   "serve_time_upgrades": "RAWRPHOS_KIT_LAYERS=1 (trinity+hebbian, as the server)",
   "torch": "2.6.0+cpu",
@@ -13,29 +13,29 @@
   "onnx": "1.23.2",
   "onnxslim": "0.1.99",
   "python": "3.11.18",
-  "exported_at": "2026-11-23T04:27:00+0000"
+  "exported_at": "2026-11-27T17:46:34+0000"
  },
  "onnx": {
   "file": "zeref-step.onnx",
   "bytes": 96773022,
-  "sha256": "27e2a9178608c5c0f125c6117a69af32838d6345101f88b023591656ec537dd0",
+  "sha256": "74e7bb8de1a251cb698b216cbc878a229bb2967a43603c3df1e730ab2b1a0ca7",
   "dtype": "float32",
   "opset": 17,
   "chunks": [
    {
     "file": "zeref-step.onnx.part00",
     "bytes": 47185920,
-    "sha256": "f380cf7f5e481dd7d7dcf568ba837eefc1b4020208bf136e6e01a032a948bce3"
+    "sha256": "bd3fcda9d8cc33c836f17e177e49184460182b19ab5ef1414f331d8113e00110"
    },
    {
     "file": "zeref-step.onnx.part01",
     "bytes": 47185920,
-    "sha256": "65b2f15dfed5e32bf53f0a4c1514d00874810ab69f67f155aa3a25df1fdc6cd8"
+    "sha256": "3932911f27cb7aff943b4df7cebaaa9a1c39783b4c34c81498f909e2356ea109"
    },
    {
     "file": "zeref-step.onnx.part02",
     "bytes": 2401182,
-    "sha256": "f03eef37af1ddd75392a6b1e39678cb6f81edd77035945c1c1dbc9cb18c60d6b"
+    "sha256": "c3160374d58ec44a117888b109675426c4c01e504c4f84a01b233c1d569851b5"
    }
   ]
  },
