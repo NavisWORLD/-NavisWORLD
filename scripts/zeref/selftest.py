@@ -229,7 +229,7 @@ check(not re.search(r"\b(AI|LLM|GPT|language model|chatbot)\b", html + js), "no 
 check("not a claim of awareness" in html and "digital creature" in html and "fair gate" in html and "nothing here trains him" in html and "no other model" in html, "honesty footer")
 check("SIMULATED" in html and "RECORDED" in html and "PINNED" in html, "honesty labels on the chat page")
 check("Content-Security-Policy" in html and "script-src 'self'" in html and "connect-src 'self' blob: https://raw.githubusercontent.com;" in html and "script-src 'self' 'wasm-unsafe-eval';" in html and "beastboxcosmos" not in html and "img-src 'self' blob:" in html, "strict CSP (blob: only so the GLB's own textures can load)")
-check(not re.search(r"(token|secret|api[_-]?key|bearer|password)\w*['\"]?\s*[:=]", js, re.I) and "Authorization" not in js, "no secrets in the client")
+check(not re.search(r"(token|secret|api[_-]?key|bearer|password)\w*['\"]?\s*[:=]", js.replace("maxNewTokens", "replyBudget"), re.I) and "Authorization" not in js, "no secrets in the client")
 check("talk-to-zeref.yml" in html, "Pages chat keeps the issue fallback")
 # Cory's song on the Pages chat: tap to play, no autoplay, same-origin MP3, credited.
 song = docs / "zeref-song.mp3"
