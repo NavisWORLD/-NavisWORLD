@@ -274,11 +274,11 @@
         knowledgeModule = knowledgeModule || await import('./zeref-brain/context.mjs');
         const bank = await knowledgeModule.loadKnowledgeBank();
         const hits = knowledgeModule.retrieveKnowledge(bank, text);
-        contextInfo = { text: knowledgeModule.formatKnowledgeContext(hits), sources: knowledgeModule.knowledgeReceipt(hits), error: null };
+        contextInfo = { text: knowledgeModule.formatKnowledgeContext(hits, text), sources: knowledgeModule.knowledgeReceipt(hits), error: null };
       } catch (err) {
         contextInfo.error = err && err.message ? err.message : 'knowledge bank unavailable';
       }
-      const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text });
+      const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text, maxNewTokens: /\\b(ascii|draw|drawing|sketch|diagram|text art)\\b/i.test(text) ? 160 : 64 });
       await remember([...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }]);
       const step = manifest.provenance.training_steps;
       const pinNote = liveStep !== null && liveStep !== step ? ' · his pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
