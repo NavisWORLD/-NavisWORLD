@@ -197,8 +197,10 @@ _pp = (brain_dir / "parity-page.mjs").read_text(encoding="utf-8")
 check("useCache: false" in _pp and "reply(ort, session" in _pp and "parity-reference.json" in _pp and "Math.random" not in _pp
       and "http" not in _pp and "export async function modelBytes" in bjs and "await modelBytes(man, onProgress)" in bjs,
       "replay test page: measure-only, greedy, same-origin, never replaces the chat's cached brain")
-# Quantum-record dice (Cory 2026-11-21 7:00 PM CT: default ON, ?greedy=1 / toggle for the old reply).
 import hashlib as _hl, subprocess as _sp
+_ctxv = _sp.run(["node", "scripts/test_zeref_context.mjs"], cwd=root, text=True, capture_output=True)
+check(_ctxv.returncode == 0 and _ctxv.stdout.startswith("ZEREF KNOWLEDGE AND APPROVED FEED CONTEXT TESTS PASSED"), f"knowledge retrieval and ASCII guidance: {_ctxv.stdout.strip()} {_ctxv.stderr.strip()[:200]}")
+# Quantum-record dice (Cory 2026-11-21 7:00 PM CT: default ON, ?greedy=1 / toggle for the old reply).
 _qjs = (brain_dir / "qrec.mjs").read_text(encoding="utf-8")
 _qraw = (brain_dir / "quantum-record.json").read_bytes()
 _qrec = json.loads(_qraw)
@@ -217,7 +219,7 @@ check(_qv.returncode == 0 and _qv.stdout.startswith("ok qrec vectors"), f"shared
 check("argmax(applyRules(logits, gen))" in cjs and "Math.fround(1.15)" in cjs and "Math.random" not in cjs + bjs, "greedy decoding with the server's repetition rules; no randomness")
 check("innerHTML" not in js and "eval(" not in js.replace("wasm-unsafe-eval", "") and "Math.random" not in js, "no HTML injection, no randomness")
 check("t.textContent = text" in js and "white-space:pre-wrap" in css, "replies shown verbatim (textContent, whitespace kept)")
-check("unedited" in js and "pinned checkpoint step ' + step" in js and "const step = manifest.provenance.training_steps" in js and "no senses supplied" in js, "reply bubble labels name the real step it ran")
+check("unedited" in js and "pinned checkpoint step ' + step" in js and "const step = manifest.provenance.training_steps" in js and "approved knowledge context" in js and "no live sensor data supplied" in js, "reply bubble labels name the real step and context boundary")
 check("Zeref is thinking on your device…" in js and "clearInterval(tick)" in js, "honest wait state while his brain really runs")
 check('id="msg"' in html and not re.search(r'<textarea id="msg"[^>]*maxlength', html), "long pastes are never silently cut by the text box")
 check("longNote(text.length); return;" in js and "zeref/feed/owner" in js and "feed-zeref.yml" in js, "over-long text is not sent; it is routed to the owner feed / Feed Zeref")
@@ -227,7 +229,7 @@ check(not re.search(r"\b(AI|LLM|GPT|language model|chatbot)\b", html + js), "no 
 check("not a claim of awareness" in html and "digital creature" in html and "fair gate" in html and "nothing here trains him" in html and "no other model" in html, "honesty footer")
 check("SIMULATED" in html and "RECORDED" in html and "PINNED" in html, "honesty labels on the chat page")
 check("Content-Security-Policy" in html and "script-src 'self'" in html and "connect-src 'self' blob: https://raw.githubusercontent.com;" in html and "script-src 'self' 'wasm-unsafe-eval';" in html and "beastboxcosmos" not in html and "img-src 'self' blob:" in html, "strict CSP (blob: only so the GLB's own textures can load)")
-check(not re.search(r"(token|secret|api[_-]?key|bearer|password)\w*['\"]?\s*[:=]", js, re.I) and "Authorization" not in js, "no secrets in the client")
+check(not re.search(r"(token|secret|api[_-]?key|bearer|password)\w*['\"]?\s*[:=]", js.replace("maxNewTokens", "replyBudget"), re.I) and "Authorization" not in js, "no secrets in the client")
 check("talk-to-zeref.yml" in html, "Pages chat keeps the issue fallback")
 # Cory's song on the Pages chat: tap to play, no autoplay, same-origin MP3, credited.
 song = docs / "zeref-song.mp3"
@@ -315,7 +317,9 @@ check("git add -A zeref/feed assets/zeref-feed.svg assets/zeref-feed-mobile.svg"
 form_yml = (root / ".github" / "ISSUE_TEMPLATE" / "feed-zeref.yml").read_text()
 check("I have the right to share this" in form_yml and "required: true" in form_yml and "Public domain" in form_yml, "Feed Zeref form")
 check("import random" not in Path(fd.__file__).read_text() and "embedding" not in Path(fd.__file__).read_text().lower().replace("no embeddings", ""), "feed: no randomness, no embeddings")
-check("const FEED = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json';" in js and "READ, NOT TRAINED" in js, "Pages chat shows shelf counts (the in-browser brain gets no reading context, so it cites none)")
+ctxjs = (brain_dir / "context.mjs").read_text(encoding="utf-8")
+check("const FEED = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json';" in js and "READ, NOT TRAINED" in js and "context.mjs" in js and "retrieveKnowledge" in js and "retrieveApprovedFeed" in js and "loadApprovedFeed" in js and "contextText: contextInfo.text" in js and "retrieved context: " in js and "apps/beastbox-cloud/public/knowledge-bank/bank.json" in ctxjs and "zeref/feed/index/index.json" in ctxjs and "READ, NOT TRAINED" in ctxjs and "license" in ctxjs and "source" in ctxjs, "Pages chat retrieves approved-feed and open-license context into local inference")
+check("Azure" not in ctxjs and "bb-deada969" not in ctxjs, "browser knowledge retrieval never accesses private owner storage or mixes identity keys")
 
 # Zeref Spark 3D (docs/robot): real CAD, recorded-state motion, credited, light enough for a phone
 rb = docs / "robot"
