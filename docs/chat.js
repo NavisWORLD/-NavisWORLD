@@ -28,6 +28,7 @@
   let busy = false;
   let brain = null, loading = null, manifest = null, liveStep = null;
   let dice = new URLSearchParams(location.search).get('greedy') !== '1'; // quantum-record dice by default
+  let knowledgeModule = null;
 
   const v = (x) => (x === null || x === undefined || x === '' ? 'unavailable' : String(x));
   const short = (l) => v(l).split(' (')[0];
@@ -268,7 +269,16 @@
       const useDice = dice && !!brain.record;
       const roll = h.filter((m) => m.role === 'assistant').length; // recomputable from this thread
       const qm = useDice ? await import('./zeref-brain/qrec.mjs') : null;
-      const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined });
+      let contextInfo = { text: '', sources: [], error: null };
+      try {
+        knowledgeModule = knowledgeModule || await import('./zeref-brain/context.mjs');
+        const bank = await knowledgeModule.loadKnowledgeBank();
+        const hits = knowledgeModule.retrieveKnowledge(bank, text);
+        contextInfo = { text: knowledgeModule.formatKnowledgeContext(hits), sources: knowledgeModule.knowledgeReceipt(hits), error: null };
+      } catch (err) {
+        contextInfo.error = err && err.message ? err.message : 'knowledge bank unavailable';
+      }
+      const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text });
       await remember([...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }]);
       const step = manifest.provenance.training_steps;
       const pinNote = liveStep !== null && liveStep !== step ? ' · his pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
@@ -284,6 +294,11 @@
         ? 'Hebbian fast state persisted in IndexedDB · turn ' + adaptive.turn + ' · state sha256 ' + adaptive.sha256
         : 'Hebbian state not confirmed persisted' + (adaptive.error ? ' · ' + adaptive.error : '');
       b.append(ar);
+      const kr = document.createElement('div'); kr.className = 'receipt';
+      kr.textContent = contextInfo.sources.length
+        ? 'approved open-license knowledge context: ' + contextInfo.sources.join(' · ')
+        : (contextInfo.error ? 'knowledge context unavailable: ' + contextInfo.error : 'knowledge context: no strong source match');
+      b.append(kr);
       if (r.text.trim() === '') note('He produced no words this turn (an empty reply). Nothing was put in his place.');
       signal('reply');
     } catch (err) {
