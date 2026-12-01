@@ -111,7 +111,7 @@ try:
           const localStorageKeys = Object.keys(localStorage);
           if (localStorageKeys.length !== 0) throw new Error('localStorage keys were written: ' + localStorageKeys.join(','));
           return { step: manifest.provenance.training_steps, checkpointSha: manifest.provenance.checkpoint_sha256,
-            onnxSha: digest, receiptSchema: receipt.schema, condShape: shape, condType: type, localStorageKeys };
+            onnxSha: digest, receiptSchema: receipt.schema, inputNames, outputNames, localStorageKeys };
         }""")
 
         page.reload(wait_until="networkidle", timeout=60000)
