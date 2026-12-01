@@ -76,15 +76,15 @@ try:
             executionMode: 'sequential',
             enableCpuMemArena: false
           });
-          const metadata = session.inputMetadata;
-          const input = Array.isArray(metadata)
-            ? metadata.find(item => item.name === 'cond_in')
-            : metadata && metadata.cond_in;
-          if (!input) throw new Error('ONNX cond_in input metadata missing');
-          const shape = input.shape || input.dimensions;
-          const type = input.type || input.dataType;
-          if (JSON.stringify(shape) !== JSON.stringify([1, 54])) throw new Error('cond_in shape mismatch: ' + JSON.stringify(shape));
-          if (String(type).toLowerCase() !== 'float32') throw new Error('cond_in dtype mismatch: ' + type);
+          const inputNames = session.inputNames || [];
+          const outputNames = session.outputNames || [];
+          for (const name of ['ids', 'pk', 'pv', 'ps', 'fast']) {
+            if (!inputNames.includes(name)) throw new Error('ONNX runtime input missing: ' + name + ' (' + JSON.stringify(inputNames) + ')');
+          }
+          for (const name of ['logits', 'nk', 'nv', 'ns', 'nfast']) {
+            if (!outputNames.includes(name)) throw new Error('ONNX runtime output missing: ' + name + ' (' + JSON.stringify(outputNames) + ')');
+          }
+          if (manifest.dims.state_width !== 54) throw new Error('state tensor width is not 54');
           await session.release();
 
           const adaptive = await import('./zeref-brain/adaptive-state.mjs');
