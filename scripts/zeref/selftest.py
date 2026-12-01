@@ -197,6 +197,8 @@ _pp = (brain_dir / "parity-page.mjs").read_text(encoding="utf-8")
 check("useCache: false" in _pp and "reply(ort, session" in _pp and "parity-reference.json" in _pp and "Math.random" not in _pp
       and "http" not in _pp and "export async function modelBytes" in bjs and "await modelBytes(man, onProgress)" in bjs,
       "replay test page: measure-only, greedy, same-origin, never replaces the chat's cached brain")
+_ctxv = _sp.run(["node", "scripts/test_zeref_context.mjs"], cwd=root, text=True, capture_output=True)
+check(_ctxv.returncode == 0 and _ctxv.stdout.startswith("ZEREF KNOWLEDGE CONTEXT TESTS PASSED"), f"knowledge retrieval and ASCII guidance: {_ctxv.stdout.strip()} {_ctxv.stderr.strip()[:200]}")
 # Quantum-record dice (Cory 2026-11-21 7:00 PM CT: default ON, ?greedy=1 / toggle for the old reply).
 import hashlib as _hl, subprocess as _sp
 _qjs = (brain_dir / "qrec.mjs").read_text(encoding="utf-8")
