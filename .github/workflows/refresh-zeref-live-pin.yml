@@ -1,0 +1,106 @@
+name: Refresh public Zeref live pin
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: refresh-public-zeref-live-pin
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Require cross-repository token
+        env:
+          CROSS_REPO_TOKEN: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
+        run: |
+          if [ -z "$CROSS_REPO_TOKEN" ]; then
+            echo "::error::Add NAVISWORLD_CROSS_REPO_TOKEN with Actions read/write on The-beast-box- and Contents read/write on NavisWORLD."
+            exit 1
+          fi
+
+      - name: Trigger fresh HER54 measurement
+        env:
+          GH_TOKEN: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
+        run: |
+          gh workflow run publish-zeref-live.yml \
+            --repo NavisWORLD/The-beast-box- \
+            --ref emeth/phase2-her54-sensorium
+          sleep 5
+          RUN_ID=""
+          for attempt in $(seq 1 30); do
+            RUN_ID=$(gh run list --repo NavisWORLD/The-beast-box- \
+              --workflow publish-zeref-live.yml \
+              --branch emeth/phase2-her54-sensorium \
+              --limit 1 --json databaseId,status,headSha \
+              --jq '.[0] | select(.status != "completed") | .databaseId')
+            if [ -n "$RUN_ID" ]; then break; fi
+            sleep 2
+          done
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::Could not locate the dispatched publisher run."
+            exit 1
+          fi
+          echo "SOURCE_RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
+          gh run watch "$RUN_ID" --repo NavisWORLD/The-beast-box- --exit-status
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
+
+      - name: Download generated receipt artifact
+        env:
+          GH_TOKEN: ${{ secrets.NAVISWORLD_CROSS_REPO_TOKEN }}
+        run: |
+          gh run download "$SOURCE_RUN_ID" \
+            --repo NavisWORLD/The-beast-box- \
+            --name zeref-her54-live-receipt \
+            --dir incoming
+          RECEIPT=$(find incoming -type f -name zeref_pin_weights.json -print -quit)
+          test -n "$RECEIPT"
+          mkdir -p incoming/normalized
+          cp "$RECEIPT" incoming/normalized/zeref_pin_weights.json
+          mv incoming/normalized/zeref_pin_weights.json incoming/zeref_pin_weights.json
+
+      - name: Validate receipt and publish atomically
+        env:
+          SOURCE_RUN_ID: ${{ env.SOURCE_RUN_ID }}
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("incoming/zeref_pin_weights.json")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          assert data.get("schema") == "onyxx-her54-receipt/v1"
+          assert data.get("run_id") == __import__("os").environ["SOURCE_RUN_ID"]
+          assert len(data.get("measurement", {}).get("polarity_snapshot_8", [])) == 8
+          m = data["measurement"]
+          assert m["energy_delta"] < m["energy_gate_limit"]
+          assert m["breathing_last_1000_mean"] > 0.1
+          assert m["condition54_max_abs"] < m["condition54_gate_limit"]
+          assert len(m.get("sign_switch_counts_8", [])) == 8
+          assert all(x > 0 for x in m["sign_switch_counts_8"])
+          assert m.get("all_eight_entities_switched") is True
+          assert all(abs(x) > 0 for x in m["polarity_snapshot_8"])
+          out = Path("docs/live/zeref_pin_weights.json")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(json.dumps(data, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+          PY
+          if git diff --quiet -- docs/live/zeref_pin_weights.json; then
+            echo "Receipt unchanged; no commit required."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/live/zeref_pin_weights.json
+          git commit -m "Refresh autonomous Zeref live pin receipt"
+          git push origin HEAD:main

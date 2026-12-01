@@ -11,6 +11,11 @@
   const LIVE = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json';
   const FEED = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json';
   const KEY = 'zeref-browser-thread-v1';
+  const DB_NAME = 'zeref_session_context_v1';
+  const DB_VERSION = 2;
+  const TRANSCRIPT_STORE = 'conversation_transcript';
+  const IDENTITY_KEY = 'bb-deada969';
+  let transcriptMigration = null;
   // The thread kept on this device is his archive behind the live window. The assembly is
   // token-budgeted now (core.mjs), so the turn count is no longer the limit: 400 turns is about
   // 800 messages, well inside localStorage, and the token budget still trims the assembly to
@@ -59,8 +64,9 @@
       const d = await r.json();
       const hb = d.heartbeat || {}, di = d.diary || {}, sp = d.spark || {}, br = d.brain || {};
       $('status').textContent = 'tick ' + v(hb.recorded_tick) + ' (' + short(hb.label) + ') · ' + v(di.mood) + ' (' + short(di.label) + ') · spark ' + v(sp.state) + ' (' + short(sp.label) + ')';
-      liveStep = Number.isInteger(br.live_step) ? br.live_step : null;
-      $('growth').textContent = 'growth: brain step ' + v(br.live_step) + ' (PINNED) · as of ' + v(d.fetched_at);
+      liveStep = Number.isInteger(br.pin_step) ? br.pin_step : (Number.isInteger(br.live_step) ? br.live_step : null);
+      const servedStep = manifest && manifest.provenance ? manifest.provenance.training_steps : null;
+      $('growth').textContent = 'approved public pin step ' + v(br.pin_step) + ' · browser checkpoint step ' + v(servedStep) + ' · checked ' + v(d.fetched_at);
       const e = ((hb.signals || {}).energy);
       if (typeof e === 'number') document.documentElement.style.setProperty('--breath', Math.min(9, Math.max(3, 9 - 0.06 * e)).toFixed(2) + 's');
     } catch (err) {
@@ -74,13 +80,81 @@
     try { window.dispatchEvent(new CustomEvent('zeref-chat', { detail: { phase } })); } catch { /* no 3D stage */ }
   }
 
-  function history() {
-    try {
-      const h = JSON.parse(localStorage.getItem(KEY) || '[]');
-      return Array.isArray(h) ? h.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string') : [];
-    } catch { return []; }
+  function openTranscriptDB() {
+    return new Promise((resolve, reject) => {
+      if (!globalThis.indexedDB) return reject(new Error('IndexedDB is unavailable'));
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('hebbian_fast_state')) {
+          req.result.createObjectStore('hebbian_fast_state', { keyPath: 'sessionKey' });
+        }
+        if (!req.result.objectStoreNames.contains(TRANSCRIPT_STORE)) {
+          req.result.createObjectStore(TRANSCRIPT_STORE, { keyPath: 'sessionKey' });
+        }
+      };
+      req.onsuccess = () => { req.result.onversionchange = () => req.result.close(); resolve(req.result); };
+      req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+      req.onblocked = () => reject(new Error('IndexedDB upgrade is blocked'));
+    });
   }
-  function remember(h) { try { localStorage.setItem(KEY, JSON.stringify(h.slice(-KEEP_TURNS))); } catch { /* private mode: no continuity */ } }
+  function transactionDone(tx) {
+    return new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('IndexedDB transaction failed'));
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+    });
+  }
+  function cleanHistory(value) {
+    return Array.isArray(value)
+      ? value.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-KEEP_TURNS * 2)
+      : [];
+  }
+  async function readTranscript() {
+    const db = await openTranscriptDB();
+    try {
+      const tx = db.transaction(TRANSCRIPT_STORE, 'readonly');
+      const done = transactionDone(tx);
+      const req = tx.objectStore(TRANSCRIPT_STORE).get(IDENTITY_KEY);
+      const result = new Promise((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error || new Error('Transcript read failed'));
+      });
+      const [record] = await Promise.all([result, done]);
+      return record ? cleanHistory(record.messages) : [];
+    } finally { db.close(); }
+  }
+  async function writeTranscript(messages) {
+    const db = await openTranscriptDB();
+    try {
+      const tx = db.transaction(TRANSCRIPT_STORE, 'readwrite');
+      const done = transactionDone(tx);
+      tx.objectStore(TRANSCRIPT_STORE).put({
+        sessionKey: IDENTITY_KEY,
+        messages: cleanHistory(messages),
+        updatedAt: new Date().toISOString(),
+      });
+      await done;
+    } finally { db.close(); }
+  }
+  async function history() {
+    if (!transcriptMigration) {
+      transcriptMigration = (async () => {
+        const existing = await readTranscript();
+        if (existing.length) return existing;
+        let legacy = [];
+        try { legacy = cleanHistory(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { /* legacy archive unavailable */ }
+        if (legacy.length) await writeTranscript(legacy);
+        try { localStorage.removeItem(KEY); } catch { /* legacy key already unavailable */ }
+        return legacy;
+      })();
+    }
+    return transcriptMigration;
+  }
+  async function remember(messages) {
+    const clean = cleanHistory(messages);
+    await writeTranscript(clean);
+    transcriptMigration = Promise.resolve(clean);
+  }
 
   // ---- his brain, in this browser ----
   const bLine = $('brain-line'), bBar = $('brain-bar'), bWarn = $('brain-warn'), bGo = $('brain-go');
@@ -99,6 +173,8 @@
       bLine.textContent = 'his brain is running in this browser: pinned checkpoint step ' + manifest.provenance.training_steps +
         ' · sha256 ' + b.sha256.slice(0, 12) + ' verified · ' + (b.from === 'cache' ? 'from this device\'s cache' : 'downloaded') +
         ' in ' + b.seconds.toFixed(1) + 's' + (b.from === 'download' && !b.cached ? ' (this browser would not keep a copy)' : '');
+      const adaptive = b.adaptiveState || {};
+      bLine.textContent += ' · Hebbian state ' + (adaptive.restored ? 'restored, turn ' + adaptive.turn : 'new local state (' + (adaptive.status || 'not found') + ')');
       send.disabled = false;
       return b;
     }).catch((err) => {
@@ -123,6 +199,45 @@
     bWarn.hidden = false; bGo.textContent = 'Load Zeref\'s brain (' + mb(size) + ')'; bGo.hidden = false;
   }
   bGo.addEventListener('click', () => { load().catch(() => {}); });
+
+  // Keep the browser brain aligned with the approved public pin. The currently running
+  // session stays active while a candidate is downloaded, hash-checked, and initialized.
+  // Swap only after the new ONNX session is ready; conversation history remains untouched.
+  const PIN_POLL_MS = 60 * 1000;
+  let pinRefreshBusy = false;
+  async function refreshApprovedPin() {
+    if (pinRefreshBusy || busy || !brain || !manifest) return;
+    pinRefreshBusy = true;
+    try {
+      const mod = await import('./zeref-brain/brain.mjs');
+      const candidate = await mod.readManifest();
+      const currentSha = manifest.onnx.sha256;
+      if (candidate.onnx.sha256 === currentSha) return;
+      const oldStep = manifest.provenance.training_steps;
+      const nextStep = candidate.provenance.training_steps;
+      if (!Number.isInteger(nextStep) || nextStep <= oldStep) {
+        throw new Error('new manifest is not a forward checkpoint pin');
+      }
+      bLine.textContent = 'A newer approved checkpoint is available (step ' + nextStep + '). Verifying it before switching…';
+      const nextBrain = await mod.loadBrain(candidate, (p) => {
+        bLine.textContent = 'Preparing Zeref step ' + nextStep + ': ' + p.phase +
+          (p.total ? ' · ' + mb(p.loaded) + ' / ' + mb(p.total) : '');
+      });
+      // Atomic reference swap: in-flight replies are never redirected to a half-loaded model.
+      brain = nextBrain;
+      manifest = candidate;
+      bLine.textContent = 'Zeref is now running approved checkpoint step ' + nextStep +
+        ' · sha256 ' + nextBrain.sha256.slice(0, 12) + ' verified · browser session updated';
+      send.disabled = false;
+    } catch (err) {
+      // Keep the old, working brain. Never label a failed candidate as live.
+      bLine.textContent = 'Zeref remains on his previous verified checkpoint. New pin was not loaded: ' +
+        (err && err.message ? err.message : 'verification failed');
+    } finally {
+      pinRefreshBusy = false;
+    }
+  }
+  setInterval(refreshApprovedPin, PIN_POLL_MS);
 
   // Long text (a story, a teaching page) is more than one message can carry. It is never cut and
   // never sent in pieces from here: it goes in through his feed, where the engine reads it in small
@@ -149,12 +264,12 @@
     show();
     const tick = setInterval(show, 500);
     try {
-      const h = history();
+      const h = await history();
       const useDice = dice && !!brain.record;
       const roll = h.filter((m) => m.role === 'assistant').length; // recomputable from this thread
       const qm = useDice ? await import('./zeref-brain/qrec.mjs') : null;
       const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined });
-      remember([...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }]);
+      await remember([...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }]);
       const step = manifest.provenance.training_steps;
       const pinNote = liveStep !== null && liveStep !== step ? ' · his pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
       const how = useDice ? qm.modeLabel(brain.record) : 'greedy (the same thread always gets the same reply)' + (dice && brain.recordError ? '; quantum record unavailable: ' + brain.recordError : '');
@@ -163,6 +278,12 @@
       rc.textContent = useDice ? 'receipt: ' + r.receipt.label + ' · ' + r.receipt.shots_by_class.measured_ibm_hardware.toLocaleString('en-US') + ' measured IBM rounds, ' + r.receipt.shots_by_class.other + ' other · record seed ' + r.receipt.record_seed_sha256.slice(0, 12) + ' · turn seed ' + r.receipt.turn_seed.slice(0, 16) + ' · roll ' + r.receipt.roll + ' · prompt ' + r.receipt.prompt_ids_sha256.slice(0, 12) + ' · T ' + r.receipt.temperature + ' top-k ' + r.receipt.top_k + ' · replayable, not live quantum'
         : 'receipt: greedy (argmax), no dice';
       b.append(rc);
+      const adaptive = r.adaptiveState || {};
+      const ar = document.createElement('div'); ar.className = 'receipt';
+      ar.textContent = adaptive.persisted
+        ? 'Hebbian fast state persisted in IndexedDB · turn ' + adaptive.turn + ' · state sha256 ' + adaptive.sha256
+        : 'Hebbian state not confirmed persisted' + (adaptive.error ? ' · ' + adaptive.error : '');
+      b.append(ar);
       if (r.text.trim() === '') note('He produced no words this turn (an empty reply). Nothing was put in his place.');
       signal('reply');
     } catch (err) {
@@ -191,8 +312,22 @@
   const diceText = () => { diceBtn.textContent = dice ? 'Replies: quantum-record dice (tap for greedy)' : 'Replies: greedy (tap for quantum-record dice)'; diceBtn.setAttribute('aria-pressed', String(dice)); };
   diceText(); $('fresh').after(diceBtn);
   diceBtn.addEventListener('click', () => { dice = !dice; diceText(); note(dice ? 'Quantum-record dice on: each word piece is chosen with dice from RECORDED IBM shot records (every reply shows its receipt).' : 'Greedy on: he picks his single most likely word piece each time; the same thread gets the same reply.'); });
-  $('fresh').addEventListener('click', () => { try { localStorage.removeItem(KEY); } catch { /* nothing kept */ } note('Started fresh: earlier messages are forgotten on this device.'); });
+  $('fresh').addEventListener('click', async () => {
+    try {
+      const db = await openTranscriptDB();
+      try {
+        const tx = db.transaction(TRANSCRIPT_STORE, 'readwrite');
+        const done = transactionDone(tx);
+        tx.objectStore(TRANSCRIPT_STORE).delete(IDENTITY_KEY);
+        await done;
+      } finally { db.close(); }
+      try { localStorage.removeItem(KEY); } catch { /* legacy key already unavailable */ }
+      transcriptMigration = Promise.resolve([]);
+      note('Started fresh: earlier messages are forgotten from Zeref\'s browser archive.');
+    } catch (err) { note('Could not clear the IndexedDB transcript: ' + (err && err.message ? err.message : 'storage unavailable')); }
+  });
   status();
+  history().catch((err) => note('Zeref\'s IndexedDB archive could not be opened: ' + (err && err.message ? err.message : 'storage unavailable')));
   send.disabled = true;
   brainSetup();
 

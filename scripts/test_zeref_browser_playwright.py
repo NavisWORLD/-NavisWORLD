@@ -1,0 +1,146 @@
+import json
+import subprocess
+import threading
+import time
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[1] / "docs"
+PORT = 4173
+errors = []
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def log_message(self, *_args):
+        pass
+
+
+server = ThreadingHTTPServer(("127.0.0.1", PORT), QuietHandler)
+thread = threading.Thread(target=server.serve_forever, daemon=True)
+thread.start()
+
+try:
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+        page.route("https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json",
+                   lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"fetched_at": "test", "heartbeat": {}, "diary": {}, "spark": {}, "brain": {}})))
+        page.route("https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json",
+                   lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"approved": 0, "pending": 0})))
+        page.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="networkidle", timeout=60000)
+
+        result = page.evaluate("""async () => {
+          const manifestResponse = await fetch('./zeref-brain/manifest.json', { cache: 'no-store' });
+          if (!manifestResponse.ok) throw new Error('browser manifest HTTP ' + manifestResponse.status);
+          const manifest = await manifestResponse.json();
+          const receiptResponse = await fetch('./live/zeref_pin_weights.json', { cache: 'no-store' });
+          if (!receiptResponse.ok) throw new Error('HER54 receipt HTTP ' + receiptResponse.status);
+          const receipt = await receiptResponse.json();
+          if (manifest.schema !== 'zeref-browser-brain-v1') throw new Error('wrong model manifest schema');
+          if (receipt.schema !== 'onyxx-her54-receipt/v1') throw new Error('wrong HER54 receipt schema');
+          if (manifest.provenance.training_steps !== 48304) throw new Error('browser manifest is not step 48304');
+          if (manifest.dims.state_width !== 54) throw new Error('model state width is not 54');
+          if (manifest.onnx.dtype !== 'float32') throw new Error('model dtype is not float32');
+          const chunks = [];
+          let total = 0;
+          for (const chunk of manifest.onnx.chunks) {
+            const response = await fetch('./zeref-brain/' + chunk.file, { cache: 'no-store' });
+            if (!response.ok) throw new Error(chunk.file + ' HTTP ' + response.status);
+            const bytes = await response.arrayBuffer();
+            const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
+            if (bytes.byteLength !== chunk.bytes || digest !== chunk.sha256) throw new Error(chunk.file + ' SHA-256 mismatch');
+            chunks.push(new Uint8Array(bytes));
+            total += bytes.byteLength;
+          }
+          const all = new Uint8Array(total);
+          let offset = 0;
+          for (const chunk of chunks) { all.set(chunk, offset); offset += chunk.byteLength; }
+          const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', all)), b => b.toString(16).padStart(2, '0')).join('');
+          if (total !== manifest.onnx.bytes || digest !== manifest.onnx.sha256) throw new Error('combined ONNX SHA-256 mismatch');
+
+          const brainModule = await import('./zeref-brain/brain.mjs');
+          const model = await brainModule.modelBytes(manifest, () => {}, { useCache: false });
+          const ort = brainModule.ort;
+          const session = await ort.InferenceSession.create(model.buf, {
+            executionProviders: ['wasm'],
+            graphOptimizationLevel: 'disabled',
+            executionMode: 'sequential',
+            enableCpuMemArena: false
+          });
+          const inputNames = session.inputNames || [];
+          const outputNames = session.outputNames || [];
+          for (const name of ['ids', 'pk', 'pv', 'ps', 'fast']) {
+            if (!inputNames.includes(name)) throw new Error('ONNX runtime input missing: ' + name + ' (' + JSON.stringify(inputNames) + ')');
+          }
+          for (const name of ['logits', 'nk', 'nv', 'ns', 'nfast']) {
+            if (!outputNames.includes(name)) throw new Error('ONNX runtime output missing: ' + name + ' (' + JSON.stringify(outputNames) + ')');
+          }
+          if (manifest.dims.state_width !== 54) throw new Error('state tensor width is not 54');
+          await session.release();
+
+          const adaptive = await import('./zeref-brain/adaptive-state.mjs');
+          const vector = new Float32Array(1024);
+          vector[0] = 12.5;
+          vector[1023] = -4.25;
+          await adaptive.saveHebbianFastState({ checkpointPin: 48304, stepCount: 11, fastState: vector });
+          const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('zeref_session_context_v1', 2);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction('conversation_transcript', 'readwrite');
+            tx.objectStore('conversation_transcript').put({
+              sessionKey: 'bb-deada969',
+              messages: [{ role: 'user', content: 'continuity check' }],
+              updatedAt: new Date().toISOString()
+            });
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+          });
+          db.close();
+          const localStorageKeys = Object.keys(localStorage);
+          if (localStorageKeys.length !== 0) throw new Error('localStorage keys were written: ' + localStorageKeys.join(','));
+          return { step: manifest.provenance.training_steps, checkpointSha: manifest.provenance.checkpoint_sha256,
+            onnxSha: digest, receiptSchema: receipt.schema, inputNames, outputNames, localStorageKeys };
+        }""")
+
+        page.reload(wait_until="networkidle", timeout=60000)
+        persisted = page.evaluate("""async () => {
+          const adaptive = await import('./zeref-brain/adaptive-state.mjs');
+          const state = await adaptive.restoreHebbianFastState({ expectedCheckpointPin: 48304 });
+          const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('zeref_session_context_v1', 2);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          const record = await new Promise((resolve, reject) => {
+            const tx = db.transaction('conversation_transcript', 'readonly');
+            const request = tx.objectStore('conversation_transcript').get('bb-deada969');
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error);
+          });
+          db.close();
+          if (state.status !== 'OK' || state.stepCount !== 11 || state.fastState[0] !== 12.5 || state.fastState[1023] !== -4.25) {
+            throw new Error('canonical Hebbian state did not survive reload');
+          }
+          if (!record || record.messages[0].content !== 'continuity check') throw new Error('canonical transcript did not survive reload');
+          if (Object.keys(localStorage).length !== 0) throw new Error('localStorage is not empty after reload');
+          return { state: state.status, turn: state.stepCount, transcriptIdentity: record.sessionKey };
+        }""")
+        if errors:
+            raise AssertionError("browser console errors: " + " | ".join(errors))
+        print(json.dumps({"browser": result, "reload": persisted, "consoleErrors": errors}, sort_keys=True))
+        browser.close()
+finally:
+    server.shutdown()
+    server.server_close()

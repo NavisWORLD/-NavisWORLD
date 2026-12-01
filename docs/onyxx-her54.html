@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>Onyxx · HER54 Live Receipt</title>
+<link rel="stylesheet" href="onyxx-her54.css">
+</head>
+<body>
+<main class="panel">
+  <header>
+    <p class="eyebrow">ONYXX / VERIFIABLE EXPERIMENT RECEIPT</p>
+    <h1>Zeref HER54</h1>
+    <p class="subtitle">Phase 2 sensorium gate receipt</p>
+    <div class="freshness"><span id="fresh-dot" class="dot offline" aria-hidden="true"></span><span id="fresh-label">OFFLINE - last known receipt</span></div>
+  </header>
+  <section class="receipt" aria-live="polite">
+    <p id="receipt-status">Waiting for the public JSON receipt.</p>
+    <div class="bars" id="polarity-bars" aria-label="Eight entity polarity values"></div>
+    <div class="metrics">
+      <article><span>Energy delta</span><strong id="energy">Unavailable</strong><small id="energy-detail">Gate limit: 0.5</small></article>
+      <article><span>Breathing mean</span><strong id="breathing">Unavailable</strong><small>Last 1,000 samples</small></article>
+      <article><span>H54</span><strong id="h54">Unavailable</strong><small>54-state entropy</small></article>
+      <article><span>H8</span><strong id="h8">Unavailable</strong><small>8-entity polarity entropy</small></article>
+      <article><span>Max |condition54|</span><strong id="condition">Unavailable</strong><small>Gate limit: 10</small></article>
+      <article><span>Phase 2 gates</span><strong id="gates">Unavailable</strong><small>G1 through G6</small></article><article><span>Python matrix</span><strong id="matrix">Unavailable</strong><small id="matrix-detail">3.10, 3.11, 3.12</small></article>
+    </div>
+    <dl class="provenance">
+      <dt>Run</dt><dd id="run">Unavailable</dd>
+      <dt>Commit</dt><dd id="commit">Unavailable</dd>
+      <dt>Receipt UTC</dt><dd id="timestamp">Unavailable</dd>
+      <dt>Source</dt><dd id="source">Unavailable</dd>
+    </dl>
+    <p class="notice" id="offline-note">OFFLINE - last known receipt. No simulated motion or fabricated values are shown.</p>
+  </section>
+  <footer>
+    <p>PR #1059 / PR #1064 unmerged - R_pin 48,304 not promoted - No merge to main</p>
+    <p>Measurements are reproducible classical HER54 simulation receipts. They are not a live quantum connection or a claim of consciousness.</p>
+  </footer>
+</main>
+<script src="onyxx-her54.js"></script>
+</body>
+</html>
