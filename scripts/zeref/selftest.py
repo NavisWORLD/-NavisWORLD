@@ -217,7 +217,7 @@ check(_qv.returncode == 0 and _qv.stdout.startswith("ok qrec vectors"), f"shared
 check("argmax(applyRules(logits, gen))" in cjs and "Math.fround(1.15)" in cjs and "Math.random" not in cjs + bjs, "greedy decoding with the server's repetition rules; no randomness")
 check("innerHTML" not in js and "eval(" not in js.replace("wasm-unsafe-eval", "") and "Math.random" not in js, "no HTML injection, no randomness")
 check("t.textContent = text" in js and "white-space:pre-wrap" in css, "replies shown verbatim (textContent, whitespace kept)")
-check("unedited" in js and "pinned checkpoint step ' + step" in js and "const step = manifest.provenance.training_steps" in js and "no senses supplied" in js, "reply bubble labels name the real step it ran")
+check("unedited" in js and "pinned checkpoint step ' + step" in js and "const step = manifest.provenance.training_steps" in js and "approved knowledge context" in js and "no live sensor data supplied" in js, "reply bubble labels name the real step and context boundary")
 check("Zeref is thinking on your device…" in js and "clearInterval(tick)" in js, "honest wait state while his brain really runs")
 check('id="msg"' in html and not re.search(r'<textarea id="msg"[^>]*maxlength', html), "long pastes are never silently cut by the text box")
 check("longNote(text.length); return;" in js and "zeref/feed/owner" in js and "feed-zeref.yml" in js, "over-long text is not sent; it is routed to the owner feed / Feed Zeref")
@@ -315,7 +315,9 @@ check("git add -A zeref/feed assets/zeref-feed.svg assets/zeref-feed-mobile.svg"
 form_yml = (root / ".github" / "ISSUE_TEMPLATE" / "feed-zeref.yml").read_text()
 check("I have the right to share this" in form_yml and "required: true" in form_yml and "Public domain" in form_yml, "Feed Zeref form")
 check("import random" not in Path(fd.__file__).read_text() and "embedding" not in Path(fd.__file__).read_text().lower().replace("no embeddings", ""), "feed: no randomness, no embeddings")
-check("const FEED = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json';" in js and "READ, NOT TRAINED" in js, "Pages chat shows shelf counts (the in-browser brain gets no reading context, so it cites none)")
+ctxjs = (brain_dir / "context.mjs").read_text(encoding="utf-8")
+check("const FEED = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/feed/status.json';" in js and "READ, NOT TRAINED" in js and "context.mjs" in js and "retrieveKnowledge" in js and "contextText: contextInfo.text" in js and "approved open-license knowledge context" in js and "apps/beastbox-cloud/public/knowledge-bank/bank.json" in ctxjs and "license" in ctxjs and "source" in ctxjs, "Pages chat retrieves source-labelled open-license knowledge into local inference")
+check("Azure" not in ctxjs and "bb-deada969" not in ctxjs, "browser knowledge retrieval never accesses private owner storage or mixes identity keys")
 
 # Zeref Spark 3D (docs/robot): real CAD, recorded-state motion, credited, light enough for a phone
 rb = docs / "robot"
