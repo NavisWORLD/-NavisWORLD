@@ -37,8 +37,8 @@ globalThis.indexedDB = { open(name) {
 } };
 
 const sessionKey = 'bb-deada969';
-assert.equal(dbs.get('zeref_session_context_v1')?.has('conversation_transcript') || false, true);
 assert.equal((await restoreHebbianFastState()).status, 'EMPTY');
+assert.equal(dbs.get('zeref_session_context_v1')?.has('conversation_transcript') || false, true);
 const small = new Float32Array([0.1, 0.2, 0.3, 0.4]);
 await saveHebbianFastState({ checkpointPin: 48304, stepCount: 7, fastState: small });
 const restored = await restoreHebbianFastState({ expectedCheckpointPin: 48304 });
