@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-02T13:15:17Z",
+ "fetched_at": "2026-12-02T17:35:49Z",
  "sources": {
   "world_live": {
    "url": "https://www.beastboxcosmos.xyz/api/world/live",
@@ -31,11 +31,11 @@
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 1523,
+  "tick": 1529,
   "stage_name": "Crescent Sovereign",
-  "mood": "content",
-  "place": "Tidewell",
-  "last_tick_at": "2026-12-02T13:02:24.551Z",
+  "mood": "exploring",
+  "place": "Selene Pool",
+  "last_tick_at": "2026-12-02T17:04:19.173Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
