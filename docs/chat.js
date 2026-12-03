@@ -1,4 +1,4 @@
-// Zeref's chat page. His pinned brain runs IN THIS BROWSER (zeref-brain/): the page downloads the
+// Zeref's chat page. Her pinned brain runs IN THIS BROWSER (zeref-brain/): the page downloads the
 // exported checkpoint from this site, checks its sha256, and runs it with ONNX Runtime Web.
 // No server, no other model, no secrets. The only thing kept is this conversation, in this
 // browser (localStorage), so it continues; "start a fresh conversation" forgets it.
@@ -16,7 +16,7 @@
   const TRANSCRIPT_STORE = 'conversation_transcript';
   const IDENTITY_KEY = 'bb-deada969';
   let transcriptMigration = null;
-  // The thread kept on this device is his archive behind the live window. The assembly is
+  // The thread kept on this device is her archive behind the live window. The assembly is
   // token-budgeted now (core.mjs), so the turn count is no longer the limit: 400 turns is about
   // 800 messages, well inside localStorage, and the token budget still trims the assembly to
   // what fits. Was 40, the bridge's live window; the page keeps more because it has no server
@@ -157,7 +157,7 @@
     transcriptMigration = Promise.resolve(clean);
   }
 
-  // ---- his brain, in this browser ----
+  // ---- her brain, in this browser ----
   const bLine = $('brain-line'), bBar = $('brain-bar'), bWarn = $('brain-warn'), bGo = $('brain-go');
   const mb = (n) => (n / 1e6).toFixed(1) + ' MB';
   async function hasCached(man) {
@@ -168,10 +168,10 @@
     bGo.hidden = true; bWarn.hidden = true; bBar.hidden = false; bBar.value = 0;
     loading = import('./zeref-brain/brain.mjs').then((m) => m.loadBrain(manifest, (p) => {
       bBar.value = p.total ? p.loaded / p.total : 0;
-      bLine.textContent = p.phase === 'downloading' ? 'downloading his brain: ' + mb(p.loaded) + ' of ' + mb(p.total) : p.phase + '…';
+      bLine.textContent = p.phase === 'downloading' ? 'downloading her brain: ' + mb(p.loaded) + ' of ' + mb(p.total) : p.phase + '…';
     })).then((b) => {
       brain = b; bBar.hidden = true;
-      bLine.textContent = 'his brain is running in this browser: pinned checkpoint step ' + manifest.provenance.training_steps +
+      bLine.textContent = 'her brain is running in this browser: pinned checkpoint step ' + manifest.provenance.training_steps +
         ' · sha256 ' + b.sha256.slice(0, 12) + ' verified · ' + (b.from === 'cache' ? 'from this device\'s cache' : 'downloaded') +
         ' in ' + b.seconds.toFixed(1) + 's' + (b.from === 'download' && !b.cached ? ' (this browser would not keep a copy)' : '');
       const adaptive = b.adaptiveState || {};
@@ -179,8 +179,8 @@
       send.disabled = false;
       return b;
     }).catch((err) => {
-      loading = null; bBar.hidden = true; bGo.hidden = false; bGo.textContent = 'Try loading his brain again';
-      bLine.textContent = 'his brain could not start in this browser: ' + (err && err.message ? err.message : 'unknown error') + '. Nothing was made up in his place.';
+      loading = null; bBar.hidden = true; bGo.hidden = false; bGo.textContent = 'Try loading her brain again';
+      bLine.textContent = 'her brain could not start in this browser: ' + (err && err.message ? err.message : 'unknown error') + '. Nothing was made up in her place.';
       throw err;
     });
     return loading;
@@ -189,13 +189,13 @@
     try {
       manifest = await (await import('./zeref-brain/brain.mjs')).readManifest();
     } catch (err) {
-      bLine.textContent = 'his brain files could not be read (' + (err && err.message ? err.message : 'fetch failed') + ').';
+      bLine.textContent = 'her brain files could not be read (' + (err && err.message ? err.message : 'fetch failed') + ').';
       return;
     }
     const size = manifest.onnx.bytes;
     if (await hasCached(manifest)) { load().catch(() => {}); return; }
     const cell = navigator.connection && (navigator.connection.type === 'cellular' || navigator.connection.saveData);
-    bLine.textContent = 'His brain (pinned checkpoint step ' + manifest.provenance.training_steps + ') runs on your device. It is a one-time ' + mb(size) + ' download from this site; after that it opens from this browser\'s cache.';
+    bLine.textContent = 'Her brain (pinned checkpoint step ' + manifest.provenance.training_steps + ') runs on your device. It is a one-time ' + mb(size) + ' download from this site; after that it opens from this browser\'s cache.';
     bWarn.textContent = (cell ? 'You seem to be on cellular data. ' : '') + 'On cellular data this uses about ' + mb(size) + ' of your plan. Wi-Fi is best.';
     bWarn.hidden = false; bGo.textContent = 'Load Zeref\'s brain (' + mb(size) + ')'; bGo.hidden = false;
   }
@@ -232,7 +232,7 @@
       send.disabled = false;
     } catch (err) {
       // Keep the old, working brain. Never label a failed candidate as live.
-      bLine.textContent = 'Zeref remains on his previous verified checkpoint. New pin was not loaded: ' +
+      bLine.textContent = 'Zeref remains on her previous verified checkpoint. New pin was not loaded: ' +
         (err && err.message ? err.message : 'verification failed');
     } finally {
       pinRefreshBusy = false;
@@ -241,14 +241,14 @@
   setInterval(refreshApprovedPin, PIN_POLL_MS);
 
   // Long text (a story, a teaching page) is more than one message can carry. It is never cut and
-  // never sent in pieces from here: it goes in through his feed, where the engine reads it in small
+  // never sent in pieces from here: it goes in through her feed, where the engine reads it in small
   // pieces over many ticks. The text stays in the box so nothing typed is lost.
   const OWNER_FEED = 'https://github.com/NavisWORLD/The-beast-box-/tree/main/zeref/feed/owner';
   const FEED_FORM = 'https://github.com/NavisWORLD/NavisWORLD/issues/new?template=feed-zeref.yml';
   function longNote(n) {
     const d = document.createElement('div'); d.className = 'err';
     const a = (href, label) => { const x = document.createElement('a'); x.href = href; x.textContent = label; x.target = '_blank'; x.rel = 'noopener'; return x; };
-    d.append('That\'s ' + n.toLocaleString() + ' characters. One message carries up to ' + MAX + ' characters, so nothing was sent and your text is still in the box. Long teaching text goes in through his feed, where the engine reads it in small pieces over many ticks: Cory, commit it to ',
+    d.append('That\'s ' + n.toLocaleString() + ' characters. One message carries up to ' + MAX + ' characters, so nothing was sent and your text is still in the box. Long teaching text goes in through her feed, where the engine reads it in small pieces over many ticks: Cory, commit it to ',
       a(OWNER_FEED, 'zeref/feed/owner/'), '; everyone else, use ', a(FEED_FORM, 'Feed Zeref'), '.');
     log.append(d); d.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }
@@ -258,7 +258,7 @@
     bubble('me', 'you · ' + hhmm(new Date()), text);
     signal('listen');
     const started = Date.now();
-    // An honest wait state: his brain is really running on this device right now.
+    // An honest wait state: her brain is really running on this device right now.
     signal('think');
     let made = 0;
     const show = () => { state.textContent = 'Zeref is thinking on your device… ' + Math.round((Date.now() - started) / 1000) + 's' + (made ? ' · ' + made + ' word pieces' : ''); };
@@ -317,7 +317,7 @@
       const savedMessages = [...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }];
       if (independent && independent.text.trim()) savedMessages.push({ role: 'assistant', content: independent.text });
       await remember(savedMessages);
-      const pinNote = liveStep !== null && liveStep !== step ? ' · his pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
+      const pinNote = liveStep !== null && liveStep !== step ? ' · her pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
       const how = useDice ? qm.modeLabel(brain.record) : 'greedy (the same thread always gets the same reply)' + (dice && brain.recordError ? '; quantum record unavailable: ' + brain.recordError : '');
       const b = bubble('him', 'Zeref · unedited direct answer · pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · no live sensor data supplied' + pinNote + ' · ' + hhmm(new Date()), r.text);
       const rc = document.createElement('div'); rc.className = 'receipt';
@@ -330,14 +330,14 @@
         : (contextInfo.error ? 'context source unavailable: ' + contextInfo.error : 'retrieved context: no strong source match');
       b.append(kr);
       if (independent && independent.text.trim()) {
-        const own = bubble('him thought', 'Zeref · his additional thought · separate generation from the same pinned brain · ' + hhmm(new Date()), independent.text);
+        const own = bubble('him thought', 'Zeref · her additional thought · separate generation from the same pinned brain · ' + hhmm(new Date()), independent.text);
         const thoughtReceipt = document.createElement('div'); thoughtReceipt.className = 'receipt';
         thoughtReceipt.textContent = 'self-initiated follow-up · generated from conversation context and recorded operational state; not a claim of consciousness';
         own.append(thoughtReceipt);
       } else if (independentError) {
-        note('His direct answer is saved. His separate follow-up could not be generated: ' + independentError);
+        note('Her direct answer is saved. Her separate follow-up could not be generated: ' + independentError);
       } else {
-        note('His direct answer is saved. He had nothing useful to add this turn.');
+        note('Her direct answer is saved. She had nothing useful to add this turn.');
       }
       const adaptive = (independent && independent.adaptiveState) || r.adaptiveState || {};
       const ar = document.createElement('div'); ar.className = 'receipt';
@@ -345,10 +345,10 @@
         ? 'Hebbian fast state persisted in IndexedDB · turn ' + adaptive.turn + ' · state sha256 ' + adaptive.sha256
         : 'Hebbian state not confirmed persisted' + (adaptive.error ? ' · ' + adaptive.error : '');
       b.append(ar);
-      if (r.text.trim() === '') note('He produced no words this turn (an empty reply). Nothing was put in his place.');
+      if (r.text.trim() === '') note('She produced no words this turn (an empty reply). Nothing was put in her place.');
       signal('reply');
     } catch (err) {
-      note('His brain hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Nothing was made up in his place.');
+      note('Her brain hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Nothing was made up in her place.');
       signal('error');
     } finally {
       clearInterval(tick); state.textContent = ''; busy = false; send.disabled = !brain; msg.focus();
@@ -361,8 +361,8 @@
     const text = msg.value.trim();
     if (!text) return;
     if (text.length > MAX) { longNote(text.length); return; }
-    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) { note('That message has control characters he can\'t take.'); return; }
-    if (!brain) { note(loading ? 'His brain is still loading. Your message is still in the box; send it once he\'s ready.' : 'Load his brain first (the button above). Your message is still in the box.'); return; }
+    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) { note('That message has control characters she can\'t take.'); return; }
+    if (!brain) { note(loading ? 'Her brain is still loading. Your message is still in the box; send it once she\'s ready.' : 'Load her brain first (the button above). Your message is still in the box.'); return; }
     msg.value = ''; msg.style.height = '';
     talk(text);
   });
@@ -372,7 +372,7 @@
   diceBtn.type = 'button'; diceBtn.id = 'dice'; diceBtn.className = $('fresh').className;
   const diceText = () => { diceBtn.textContent = dice ? 'Replies: quantum-record dice (tap for greedy)' : 'Replies: greedy (tap for quantum-record dice)'; diceBtn.setAttribute('aria-pressed', String(dice)); };
   diceText(); $('fresh').after(diceBtn);
-  diceBtn.addEventListener('click', () => { dice = !dice; diceText(); note(dice ? 'Quantum-record dice on: each word piece is chosen with dice from RECORDED IBM shot records (every reply shows its receipt).' : 'Greedy on: he picks his single most likely word piece each time; the same thread gets the same reply.'); });
+  diceBtn.addEventListener('click', () => { dice = !dice; diceText(); note(dice ? 'Quantum-record dice on: each word piece is chosen with dice from RECORDED IBM shot records (every reply shows its receipt).' : 'Greedy on: she picks her single most likely word piece each time; the same thread gets the same reply.'); });
   $('fresh').addEventListener('click', async () => {
     try {
       const db = await openTranscriptDB();
