@@ -1,90 +1,89 @@
 {
-  "schema": "onyxx-her54-receipt/v1",
-  "title": "HER54 Phase 2 verified receipt",
-  "generated_at_utc": "2026-11-30T16:38:03Z",
-  "run_id": "46463574995",
-  "run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/46463574995",
-  "dedicated_her54_run_id": "46463574995",
-  "dedicated_her54_run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/46463574995",
-  "commit": "f00ffeab93dd212d9833d5a83e0bdfa8e2b69a0e",
-  "tested_commit": "26d0dea5d345170adaf7e4fc195cd378e0070997",
-  "source": "Reproducible seed-7 HER54 marathon receipt on Phase 2 green source commit",
-  "phase1": {
-    "status": "PASS",
-    "pr": 1059,
-    "run_number": 29
+ "schema": "onyxx-her54-receipt/v1",
+ "title": "HER54 Phase 2 verified receipt",
+ "generated_at_utc": "2026-12-03T22:24:12Z",
+ "run_id": "box-her54-live-20261203T221914Z",
+ "run_url": "https://github.com/NavisWORLD/The-beast-box-/commit/a28778201b8bc4b4ca73ce7cc94f08e4ee870aa7",
+ "dedicated_her54_run_id": "box-her54-live-20261203T221914Z",
+ "dedicated_her54_run_url": "https://github.com/NavisWORLD/The-beast-box-/commit/a28778201b8bc4b4ca73ce7cc94f08e4ee870aa7",
+ "commit": "a28778201b8bc4b4ca73ce7cc94f08e4ee870aa7",
+ "tested_commit": "a28778201b8bc4b4ca73ce7cc94f08e4ee870aa7",
+ "source": "Live connected HER54 measurement (Spark-coupled oscillator, seed 7) on The-beast-box- main a28778201b8b; box-local refresh, reproducible classical simulation PHASE2 FAIL: pytest_ok=True, failed_checks=['energy_delta'].",
+ "phase1": {
+  "status": "PASS",
+  "pr": 1059,
+  "run_number": 29
+ },
+ "phase2": {
+  "status": "FAIL",
+  "gates": {
+   "P2-G1": "FAIL",
+   "P2-G2": "PASS",
+   "P2-G3": "PASS",
+   "P2-G4": "PASS",
+   "P2-G5": "PASS",
+   "P2-G6": "PASS"
   },
-  "phase2": {
-    "status": "PASS",
-    "gates": {
-      "P2-G1": "PASS",
-      "P2-G2": "PASS",
-      "P2-G3": "PASS",
-      "P2-G4": "PASS",
-      "P2-G5": "PASS",
-      "P2-G6": "PASS"
-    },
-    "python_matrix": {
-      "3.10": {
-        "passed": 1935,
-        "skipped": 3,
-        "conclusion": "success"
-      },
-      "3.11": {
-        "passed": 1935,
-        "skipped": 3,
-        "conclusion": "success"
-      },
-      "3.12": {
-        "passed": 1935,
-        "skipped": 3,
-        "conclusion": "success"
-      }
-    },
-    "python_matrix_run_number": 3283,
-    "python_matrix_run_id": 46463575095,
-    "python_matrix_run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/46463575095",
-    "python_matrix_commit": "f00ffeab93dd212d9833d5a83e0bdfa8e2b69a0e",
-    "previous_matrix_run_number": 3272,
-    "previous_matrix_run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/46438034037",
-    "dedicated_her54_workflow": "success"
+  "python_matrix": {
+   "3.10": {
+    "passed": 1935,
+    "skipped": 3,
+    "conclusion": "success"
+   },
+   "3.11": {
+    "passed": 1935,
+    "skipped": 3,
+    "conclusion": "success"
+   },
+   "3.12": {
+    "passed": 1935,
+    "skipped": 3,
+    "conclusion": "success"
+   }
   },
-  "measurement": {
-    "seed": 7,
-    "burn_in_steps": 2000,
-    "measurement_steps": 5000,
-    "dt": 0.01,
-    "noise_sigma": 0.003,
-    "polarity_snapshot_8": [
-      -1.4534214026754402,
-      -1.3161880689440264,
-      -1.0199742465875186,
-      -1.3865913720706542,
-      1.0483187221532335,
-      1.1864885828889684,
-      0.9242222060688907,
-      1.0973212194182154
-    ],
-    "energy_first_500_mean": 1.4262628531480732,
-    "energy_last_500_mean": 1.5583097281818403,
-    "energy_delta": 0.13204687503376733,
-    "energy_gate_limit": 0.5,
-    "breathing_last_1000_mean": 0.33178459761801604,
-    "H54_final": 3.4285124217823344,
-    "H54_max_theoretical": 3.9889840465642745,
-    "H8_final": 2.068189313256029,
-    "H8_max_theoretical": 2.0794415416798357,
-    "condition54_max_abs": 1.4382930965411052,
-    "condition54_gate_limit": 10
-  },
-  "publisher_artifact": {
-    "artifact_id": 15400241640,
-    "name": "zeref-her54-live-receipt",
-    "sha256_zip": "bd0a74ef66a3d5dfc6d95901ca6c35b90bcd9cfeb9a5c4bfe39992c3e445f9d4",
-    "sha256_json": "3a246a7afde07360ef407f71fa2906f986ed6f9edce98dd07446d5e0fefd35b4",
-    "run_id": 46463574995
-  },
-  "phase1_physics_unchanged": true,
-  "phase1_test_frozen": true,
-  "governance": "PR #1059 / PR #1064 unmerged - R_pin 48,304 not promoted - No merge to main"
+  "python_matrix_run_number": 3283,
+  "python_matrix_run_id": 46463575095,
+  "python_matrix_run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/46463575095",
+  "python_matrix_commit": "f00ffeab93dd212d9833d5a83e0bdfa8e2b69a0e",
+  "previous_matrix_run_number": 3272,
+  "previous_matrix_run_url": "https://github.com/NavisWORLD/The-beast-box-/actions/runs/46438034037",
+  "dedicated_her54_workflow": "success"
+ },
+ "measurement": {
+  "seed": 7,
+  "burn_in_steps": 2000,
+  "measurement_steps": 5000,
+  "dt": 0.01,
+  "noise_sigma": 0.003,
+  "polarity_snapshot_8": [
+   -0.9601130297950934,
+   -0.8872426037935064,
+   -0.5643168831326432,
+   -0.9269146623909246,
+   0.2299663787211179,
+   0.38473702407886795,
+   0.11485902278228724,
+   0.28657816529919256
+  ],
+  "energy_first_500_mean": 1.6559261241431114,
+  "energy_last_500_mean": 0.7632643558334532,
+  "energy_delta": 0.8926617683096582,
+  "energy_gate_limit": 0.5,
+  "breathing_last_1000_mean": 0.6532788076008492,
+  "H54_final": 3.576225121593156,
+  "H54_max_theoretical": 3.988984046564274,
+  "H8_final": 1.896239557733249,
+  "H8_max_theoretical": 2.0794415416798357,
+  "condition54_max_abs": 1.433864630630381,
+  "condition54_gate_limit": 10
+ },
+ "publisher_artifact": {
+  "publisher": "her54-live-refresh (box)",
+  "run_id": "box-her54-live-20261203T221914Z",
+  "commit": "a28778201b8bc4b4ca73ce7cc94f08e4ee870aa7",
+  "receipt_sha256": "71c416d624985e429c3e183d7e0e9c74ee20175a38a00aaedc0cd3f131a8b499"
+ },
+ "phase1_physics_unchanged": true,
+ "phase1_test_frozen": true,
+ "governance": "Pin 50,544 live. HER54 receipt refreshes every 10 minutes from the live loop on current main."
 }
