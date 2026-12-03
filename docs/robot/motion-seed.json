@@ -2,7 +2,7 @@
  "schema": "navisworld-zeref-spark-motion-seed/v1",
  "source": "zeref/live.json",
  "label": "moves chosen from Zeref's recorded state · SIMULATED motion",
- "fetched_at": "2026-12-02T17:35:49Z",
+ "fetched_at": "2026-12-03T21:02:33Z",
  "heartbeat": {
   "state": null,
   "label": null,
@@ -12,11 +12,11 @@
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 1529,
+  "tick": 1565,
   "stage_name": "Crescent Sovereign",
-  "mood": "exploring",
-  "place": "Selene Pool",
-  "last_tick_at": "2026-12-02T17:04:19.173Z",
+  "mood": "content",
+  "place": "Echo Prism",
+  "last_tick_at": "2026-12-03T18:58:41.307Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
@@ -29,9 +29,9 @@
   "label": null,
   "live_step": null,
   "live_sha_prefix": null,
-  "pin_step": 48304,
-  "pin_sha_prefix": "84fae433b063",
-  "pin_release": "zeref-006-cycle-94-84fae433b063"
+  "pin_step": 50544,
+  "pin_sha_prefix": "dc8592ddd52b",
+  "pin_release": "zeref-006-cycle-101-dc8592ddd52b"
  },
  "last_said": {
   "at": "2026-11-12T04:02:34Z",
