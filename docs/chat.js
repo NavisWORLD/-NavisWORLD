@@ -291,7 +291,7 @@
       } catch (err) {
         contextInfo.error = err && err.message ? err.message : 'knowledge context unavailable';
       }
-      const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text, maxNewTokens: /\\b(ascii|draw|drawing|sketch|diagram|text art)\\b/i.test(text) ? 160 : 64 });
+      const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text, maxNewTokens: /\b(ascii|draw|drawing|sketch|diagram|text art)\b/i.test(text) ? 160 : 64 });
       const step = manifest.provenance.training_steps;
       let independent = null;
       let independentError = null;
