@@ -118,6 +118,12 @@ check(c.validate_onyxx_spark_cycle(json.dumps({"schema": "other", "chain_verifie
 check(c.validate_onyxx_spark_cycle(json.dumps({"schema": "zeref-onyxx-layer-cycle/v1", "chain_verified": False, "injector": {"live_step": 1, "gain": 1.0, "norm2": 0.0, "max_abs": 0.0}})) is None, "unverified chain rejected")
 check(c.validate_onyxx_spark_cycle(json.dumps({"schema": "zeref-onyxx-layer-cycle/v1", "chain_verified": True, "injector": {"live_step": 1, "gain": 1.0, "norm2": 0.0, "max_abs": 1.5}})) is None, "out-of-bound spark rejected")
 check(c.validate_onyxx_spark_cycle("") is None and c.validate_onyxx_spark_cycle(None) is None, "missing ledger rejected")
+# Runner cycles append null-feed lines; they must be skipped, not hide the live reading.
+null_line = json.dumps({"schema": "zeref-onyxx-layer-cycle/v1", "chain_verified": True,
+    "injector": None, "appetite": {"spark_live": None}})
+v3 = c.validate_onyxx_spark_cycle(good_line + "\n" + null_line + "\n")
+check(v3 is not None and v3[0] == "live" and v3[3] == 14370000, "null-feed lines are skipped for the live reading")
+check(c.validate_onyxx_spark_cycle(null_line + "\n") is None, "all-null ledger stays unavailable")
 check(h1 == h2, "hero must be deterministic for the same inputs")
 ET.fromstring(h1); check("breath 7.0s" in h1 and "step unavailable" in h1, "hero unavailable rendering")
 root = Path(__file__).resolve().parents[2]
