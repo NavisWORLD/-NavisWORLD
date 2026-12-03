@@ -344,7 +344,7 @@
       ar.textContent = adaptive.persisted
         ? 'Hebbian fast state persisted in IndexedDB · turn ' + adaptive.turn + ' · state sha256 ' + adaptive.sha256
         : 'Hebbian state not confirmed persisted' + (adaptive.error ? ' · ' + adaptive.error : '');
-      log.append(ar);
+      b.append(ar);
       if (r.text.trim() === '') note('He produced no words this turn (an empty reply). Nothing was put in his place.');
       signal('reply');
     } catch (err) {
