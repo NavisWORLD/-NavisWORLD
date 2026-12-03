@@ -80,33 +80,19 @@ def last_said_from_explore():
     return None
 
 
-def validate_onyxx_spark_cycle(text):
-    """Read the live Spark reading from the latest onyxx cycle ledger line.
+def _onyxx_live_reading(record, source):
+    """One ledger record's live Spark reading, or None.
 
-    The ledger is append-only JSONL on the data-only zeref-onyxx-layer
-    branch; the last line is the newest cycle. Returns (state, source,
-    label, tick) for the live.json spark block, or None when the ledger
-    is missing, the last line is malformed, its chain is not verified,
-    or neither its injector block nor its appetite.spark_live block
-    carries a valid live Spark reading. A None means the spark panel
-    shows unavailable, never a guessed reading.
+    The injector block wins; else the appetite.spark_live block. A
+    record with neither carrying a valid reading yields None, never a
+    guessed reading.
     """
-    if not isinstance(text, str):
-        return None
-    lines = [ln for ln in text.splitlines() if ln.strip()]
-    if not lines:
-        return None
-    try:
-        record = json.loads(lines[-1])
-    except Exception:
-        return None
     if not isinstance(record, dict):
         return None
     if record.get("schema") != "zeref-onyxx-layer-cycle/v1":
         return None
     if record.get("chain_verified") is not True:
         return None
-    source = "onyxx layer cycle ledger (The-beast-box- zeref-onyxx-layer branch)"
     injector = record.get("injector")
     if isinstance(injector, dict):
         try:
@@ -143,6 +129,36 @@ def validate_onyxx_spark_cycle(text):
     return None
 
 
+def validate_onyxx_spark_cycle(text):
+    """Read the live Spark reading from the onyxx cycle ledger.
+
+    The ledger is append-only JSONL on the data-only zeref-onyxx-layer
+    branch. Lines are scanned newest-first and the first line carrying
+    a valid live Spark reading wins: cycles run on a GitHub runner
+    append lines with null feeds, and those must be skipped instead of
+    hiding the live reading. Returns (state, source, label, tick) for
+    the live.json spark block, or None when the ledger is missing or no
+    line is well-formed with a verified chain and a valid live Spark
+    reading. A None means the spark panel shows unavailable, never a
+    guessed reading.
+    """
+    if not isinstance(text, str):
+        return None
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        return None
+    source = "onyxx layer cycle ledger (The-beast-box- zeref-onyxx-layer branch)"
+    for ln in reversed(lines):
+        try:
+            record = json.loads(ln)
+        except Exception:
+            continue
+        valid = _onyxx_live_reading(record, source)
+        if valid is not None:
+            return valid
+    return None
+
+
 def collect(token: str | None) -> dict:
     now = z.iso(z.utc_now())
     live, live_err = z.get_json(z.WORLD_LIVE)
@@ -159,8 +175,9 @@ def collect(token: str | None) -> dict:
     links = dig(live, "links") or {}
     # Spark: world/live first; it owns the spark channel when the site is
     # live. When it publishes none (offline since 2026-11-20), fall back
-    # to the newest line of the onyxx layer's public cycle ledger. A
-    # missing ledger, or a last line with no valid Spark reading, keeps
+    # to the newest line of the onyxx layer's public cycle ledger that
+    # carries a live reading (null-feed runner lines are skipped). A
+    # missing ledger, or no line with a valid Spark reading, keeps
     # spark unavailable; nothing is guessed.
     spark_state = dig(links, "spark", "state")
     spark_source = dig(links, "spark", "source")
