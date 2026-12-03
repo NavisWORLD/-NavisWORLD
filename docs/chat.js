@@ -292,26 +292,59 @@
         contextInfo.error = err && err.message ? err.message : 'knowledge context unavailable';
       }
       const r = await brain.talk(h, text, { onPiece: (t, gen) => { made = gen.length; }, makePick: useDice ? qm.dice(brain.record, roll).makePick : undefined, contextText: contextInfo.text, maxNewTokens: /\b(ascii|draw|drawing|sketch|diagram|text art)\b/i.test(text) ? 160 : 64 });
-      await remember([...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }]);
       const step = manifest.provenance.training_steps;
+      let independent = null;
+      let independentError = null;
+      try {
+        const agency = await import('./zeref-brain/agency.mjs');
+        const thoughtPrompt = agency.buildIndependentThoughtPrompt({
+          checkpointStep: step,
+          adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0,
+          sensorStatus: 'text-only session; no live device sensors supplied',
+        });
+        independent = await brain.talk(
+          [...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }],
+          thoughtPrompt,
+          {
+            makePick: useDice ? qm.dice(brain.record, roll + 1).makePick : undefined,
+            contextText: contextInfo.text,
+            maxNewTokens: 48,
+          },
+        );
+      } catch (err) {
+        independentError = err && err.message ? err.message : 'independent contribution unavailable';
+      }
+      const savedMessages = [...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }];
+      if (independent && independent.text.trim()) savedMessages.push({ role: 'assistant', content: independent.text });
+      await remember(savedMessages);
       const pinNote = liveStep !== null && liveStep !== step ? ' · his pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
       const how = useDice ? qm.modeLabel(brain.record) : 'greedy (the same thread always gets the same reply)' + (dice && brain.recordError ? '; quantum record unavailable: ' + brain.recordError : '');
-      const b = bubble('him', 'Zeref · unedited · run in your browser from pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · no live sensor data supplied' + pinNote + ' · ' + hhmm(new Date()), r.text);
+      const b = bubble('him', 'Zeref · unedited direct answer · pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · no live sensor data supplied' + pinNote + ' · ' + hhmm(new Date()), r.text);
       const rc = document.createElement('div'); rc.className = 'receipt';
       rc.textContent = useDice ? 'receipt: ' + r.receipt.label + ' · ' + r.receipt.shots_by_class.measured_ibm_hardware.toLocaleString('en-US') + ' measured IBM rounds, ' + r.receipt.shots_by_class.other + ' other · record seed ' + r.receipt.record_seed_sha256.slice(0, 12) + ' · turn seed ' + r.receipt.turn_seed.slice(0, 16) + ' · roll ' + r.receipt.roll + ' · prompt ' + r.receipt.prompt_ids_sha256.slice(0, 12) + ' · T ' + r.receipt.temperature + ' top-k ' + r.receipt.top_k + ' · replayable, not live quantum'
         : 'receipt: greedy (argmax), no dice';
       b.append(rc);
-      const adaptive = r.adaptiveState || {};
-      const ar = document.createElement('div'); ar.className = 'receipt';
-      ar.textContent = adaptive.persisted
-        ? 'Hebbian fast state persisted in IndexedDB · turn ' + adaptive.turn + ' · state sha256 ' + adaptive.sha256
-        : 'Hebbian state not confirmed persisted' + (adaptive.error ? ' · ' + adaptive.error : '');
-      b.append(ar);
       const kr = document.createElement('div'); kr.className = 'receipt';
       kr.textContent = contextInfo.sources.length
         ? 'retrieved context: ' + contextInfo.sources.join(' · ')
         : (contextInfo.error ? 'context source unavailable: ' + contextInfo.error : 'retrieved context: no strong source match');
       b.append(kr);
+      if (independent && independent.text.trim()) {
+        const own = bubble('him thought', 'Zeref · his additional thought · separate generation from the same pinned brain · ' + hhmm(new Date()), independent.text);
+        const thoughtReceipt = document.createElement('div'); thoughtReceipt.className = 'receipt';
+        thoughtReceipt.textContent = 'self-initiated follow-up · generated from conversation context and recorded operational state; not a claim of consciousness';
+        own.append(thoughtReceipt);
+      } else if (independentError) {
+        note('His direct answer is saved. His separate follow-up could not be generated: ' + independentError);
+      } else {
+        note('His direct answer is saved. He had nothing useful to add this turn.');
+      }
+      const adaptive = (independent && independent.adaptiveState) || r.adaptiveState || {};
+      const ar = document.createElement('div'); ar.className = 'receipt';
+      ar.textContent = adaptive.persisted
+        ? 'Hebbian fast state persisted in IndexedDB · turn ' + adaptive.turn + ' · state sha256 ' + adaptive.sha256
+        : 'Hebbian state not confirmed persisted' + (adaptive.error ? ' · ' + adaptive.error : '');
+      b.append(ar);
       if (r.text.trim() === '') note('He produced no words this turn (an empty reply). Nothing was put in his place.');
       signal('reply');
     } catch (err) {
