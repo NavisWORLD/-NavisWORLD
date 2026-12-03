@@ -1,4 +1,4 @@
-const RECEIPT_URL = "./live/zeref_pin_weights.json";
+const RECEIPT_URL = "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json";
 const POLL_MS = 30000;
 const FRESH_MS = 10 * 60 * 1000;
 let lastReceipt = null;
