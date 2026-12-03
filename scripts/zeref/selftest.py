@@ -105,6 +105,19 @@ spark_on = dict(empty, spark={"state": "CONNECTED"}, diary=dict(empty["diary"], 
 hs = art.hero(spark_on)
 check("bats at it" in hs and "naps" in hs, "loop follows spark state and mood")
 check("bats at it" not in h1 and "naps" not in h1, "no bat/nap without CONNECTED spark / sleepy mood")
+# onyxx cycle ledger: only a valid live Spark reading becomes a spark value
+good_line = json.dumps({"schema": "zeref-onyxx-layer-cycle/v1", "chain_verified": True,
+    "injector": {"live_step": 14370000, "gain": 1.00000009, "norm2": 0.000631, "max_abs": 0.000546}})
+v = c.validate_onyxx_spark_cycle(good_line + "\n")
+check(v is not None and v[0] == "live" and v[3] == 14370000 and "gain 1.0000" in v[2], "valid onyxx injector reading")
+bridge_line = json.dumps({"schema": "zeref-onyxx-layer-cycle/v1", "chain_verified": True, "injector": None,
+    "appetite": {"spark_live": {"step": 14370000, "rho_estimate": 1.00000009, "norm2": 0.000631, "max_abs": 0.000546}}})
+v2 = c.validate_onyxx_spark_cycle(bridge_line)
+check(v2 is not None and v2[0] == "live" and v2[3] == 14370000 and "rho 1.0000" in v2[2], "valid onyxx bridge reading")
+check(c.validate_onyxx_spark_cycle(json.dumps({"schema": "other", "chain_verified": True})) is None, "wrong schema rejected")
+check(c.validate_onyxx_spark_cycle(json.dumps({"schema": "zeref-onyxx-layer-cycle/v1", "chain_verified": False, "injector": {"live_step": 1, "gain": 1.0, "norm2": 0.0, "max_abs": 0.0}})) is None, "unverified chain rejected")
+check(c.validate_onyxx_spark_cycle(json.dumps({"schema": "zeref-onyxx-layer-cycle/v1", "chain_verified": True, "injector": {"live_step": 1, "gain": 1.0, "norm2": 0.0, "max_abs": 1.5}})) is None, "out-of-bound spark rejected")
+check(c.validate_onyxx_spark_cycle("") is None and c.validate_onyxx_spark_cycle(None) is None, "missing ledger rejected")
 check(h1 == h2, "hero must be deterministic for the same inputs")
 ET.fromstring(h1); check("breath 7.0s" in h1 and "step unavailable" in h1, "hero unavailable rendering")
 root = Path(__file__).resolve().parents[2]
