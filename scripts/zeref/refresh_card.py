@@ -9,6 +9,10 @@ shows "unavailable". No randomness, no invented numbers.
 Sources:
   - https://www.beastboxcosmos.xyz/api/world/live   (heartbeat, spark, brain) -- offline since
     2026-11-20 (Vercel 402); its fields then stay "unavailable"
+  - the onyxx layer's public cycle ledger (fallback for spark only,
+    when world/live publishes none; the newest line's injector or
+    appetite.spark_live block is the live Spark reading, and a missing
+    or invalid line keeps spark "unavailable", never a guessed reading)
   - the owner bridge's public /healthz               (served step + sha, when world/live has none)
   - The-beast-box- zeref-diary branch zeref/latest.json (diary tick, mood)
   - The-beast-box- main rawrphos-public-pin.json      (pinned step)
@@ -19,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -75,6 +80,85 @@ def last_said_from_explore():
     return None
 
 
+def _onyxx_live_reading(record, source):
+    """One ledger record's live Spark reading, or None.
+
+    The injector block wins; else the appetite.spark_live block. A
+    record with neither carrying a valid reading yields None, never a
+    guessed reading.
+    """
+    if not isinstance(record, dict):
+        return None
+    if record.get("schema") != "zeref-onyxx-layer-cycle/v1":
+        return None
+    if record.get("chain_verified") is not True:
+        return None
+    injector = record.get("injector")
+    if isinstance(injector, dict):
+        try:
+            step = injector["live_step"]
+            gain = float(injector["gain"])
+            norm2 = float(injector["norm2"])
+            max_abs = float(injector["max_abs"])
+        except (KeyError, TypeError, ValueError):
+            injector = None
+        else:
+            if (isinstance(step, int) and not isinstance(step, bool) and step > 0
+                    and math.isfinite(gain) and math.isfinite(norm2)
+                    and math.isfinite(max_abs) and norm2 >= 0
+                    and 0 <= max_abs <= 1 + 1e-9):
+                label = "LIVE Spark step %d, gain %.4f, max|N| %.4f" % (step, gain, max_abs)
+                return ("live", source, label, step)
+            injector = None
+    appetite = record.get("appetite")
+    block = (appetite or {}).get("spark_live") if isinstance(appetite, dict) else None
+    if isinstance(block, dict):
+        try:
+            step = block["step"]
+            rho = float(block["rho_estimate"])
+            norm2 = float(block["norm2"])
+            max_abs = float(block["max_abs"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if (isinstance(step, int) and not isinstance(step, bool) and step > 0
+                and math.isfinite(rho) and math.isfinite(norm2)
+                and math.isfinite(max_abs) and norm2 >= 0
+                and 0 <= max_abs <= 1 + 1e-9):
+            label = "LIVE Spark step %d, rho %.4f, max|N| %.4f" % (step, rho, max_abs)
+            return ("live", source, label, step)
+    return None
+
+
+def validate_onyxx_spark_cycle(text):
+    """Read the live Spark reading from the onyxx cycle ledger.
+
+    The ledger is append-only JSONL on the data-only zeref-onyxx-layer
+    branch. Lines are scanned newest-first and the first line carrying
+    a valid live Spark reading wins: cycles run on a GitHub runner
+    append lines with null feeds, and those must be skipped instead of
+    hiding the live reading. Returns (state, source, label, tick) for
+    the live.json spark block, or None when the ledger is missing or no
+    line is well-formed with a verified chain and a valid live Spark
+    reading. A None means the spark panel shows unavailable, never a
+    guessed reading.
+    """
+    if not isinstance(text, str):
+        return None
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        return None
+    source = "onyxx layer cycle ledger (The-beast-box- zeref-onyxx-layer branch)"
+    for ln in reversed(lines):
+        try:
+            record = json.loads(ln)
+        except Exception:
+            continue
+        valid = _onyxx_live_reading(record, source)
+        if valid is not None:
+            return valid
+    return None
+
+
 def collect(token: str | None) -> dict:
     now = z.iso(z.utc_now())
     live, live_err = z.get_json(z.WORLD_LIVE)
@@ -89,6 +173,26 @@ def collect(token: str | None) -> dict:
     said = max([s for s in (said_issue, said_explore) if s and s.get("at")], key=lambda s: s["at"], default=None)
 
     links = dig(live, "links") or {}
+    # Spark: world/live first; it owns the spark channel when the site is
+    # live. When it publishes none (offline since 2026-11-20), fall back
+    # to the newest line of the onyxx layer's public cycle ledger that
+    # carries a live reading (null-feed runner lines are skipped). A
+    # missing ledger, or no line with a valid Spark reading, keeps
+    # spark unavailable; nothing is guessed.
+    spark_state = dig(links, "spark", "state")
+    spark_source = dig(links, "spark", "source")
+    spark_label = dig(links, "spark", "label")
+    spark_tick = dig(links, "spark", "tick")
+    if spark_state is None:
+        ledger, spark_err = z.get_text(z.ONYXX_CYCLES_JSONL)
+        if spark_err is None:
+            valid = validate_onyxx_spark_cycle(ledger)
+            if valid is None:
+                spark_err = "onyxx ledger has no valid spark reading"
+            else:
+                spark_state, spark_source, spark_label, spark_tick = valid
+    else:
+        spark_err = "not attempted: world/live supplied spark"
     recent = (dig(diary, "recent") or [None])[0] or {}
     # Brain step: world/live first; else what the bridge reports it serves (real, fetched this run).
     live_step = dig(links, "brain", "step")
@@ -109,6 +213,7 @@ def collect(token: str | None) -> dict:
             "diary": {"url": z.DIARY_LATEST, "error": diary_err},
             "pin": {"url": z.PIN_JSON, "error": pin_err},
             "bridge_health": {"url": z.BRIDGE_HEALTH, "error": health_err},
+            "spark_onyxx": {"url": z.ONYXX_CYCLES_JSONL, "error": spark_err},
             "last_said": {"error": said_err},
         },
         "heartbeat": {
@@ -128,10 +233,10 @@ def collect(token: str | None) -> dict:
             "seed_label": dig(diary, "labels", "seed"),
         },
         "spark": {
-            "state": dig(links, "spark", "state"),
-            "source": dig(links, "spark", "source"),
-            "label": dig(links, "spark", "label"),
-            "tick": dig(links, "spark", "tick"),
+            "state": spark_state,
+            "source": spark_source,
+            "label": spark_label,
+            "tick": spark_tick,
         },
         "brain": {
             "label": brain_label,

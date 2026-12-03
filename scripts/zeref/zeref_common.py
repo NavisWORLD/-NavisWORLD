@@ -23,6 +23,21 @@ DIARY_LATEST = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zere
 # Action; it sends no CORS header, so browsers cannot read it directly.
 BRIDGE_HEALTH = "https://cosmos-owner-bridge-production.up.railway.app/healthz"
 PIN_JSON = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json"
+# Live Spark readings published by the onyxx layer (The-beast-box-,
+# scripts/zeref_onyxx_layer.py, PR #1087): the append-only cycle ledger
+# on the data-only zeref-onyxx-layer branch. The newest line is the
+# latest cycle; its "injector" block (or, failing that, its
+# "appetite"."spark_live" block) carries the live forever-runner Spark
+# checkpoint (N = sin(pN), 54D, rho = 1 boundary). The live card reads
+# it only as a fallback when the world/live endpoint publishes no spark
+# state, and only when the line validates (see
+# refresh_card.validate_onyxx_spark_cycle). Until the onyxx layer lands,
+# runs, and publishes a cycle with a real Spark feed, this URL 404s (or
+# its lines carry null Spark) and the spark panel honestly shows
+# unavailable. Never point this at the HER54 receipt
+# (docs/live/zeref_pin_weights.json): its Phase 2 numbers are withdrawn
+# and must not be shown as a live spark reading.
+ONYXX_CYCLES_JSONL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl"
 BEAST_BOX_REPO = "https://github.com/NavisWORLD/The-beast-box-"
 PROFILE_REPO = "NavisWORLD/NavisWORLD"
 USER_AGENT = "NavisWORLD-profile-zeref-door/1 (+https://github.com/NavisWORLD/NavisWORLD)"
@@ -59,6 +74,21 @@ def get_json(url: str, timeout: float = 30, headers: dict | None = None, max_byt
     except urllib.error.HTTPError as e:
         return None, f"HTTP {e.code}"
     except Exception as e:  # network, timeout, bad JSON
+        return None, type(e).__name__
+
+
+def get_text(url: str, timeout: float = 30, max_bytes: int = 2_000_000):
+    """Return (text, error). Same failure contract as get_json."""
+    h = {"User-Agent": USER_AGENT, "Accept": "application/json, text/plain"}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout) as r:
+            raw = r.read(max_bytes + 1)
+            if len(raw) > max_bytes:
+                return None, "response too large"
+            return raw.decode("utf-8"), None
+    except urllib.error.HTTPError as e:
+        return None, f"HTTP {e.code}"
+    except Exception as e:  # network, timeout, bad UTF-8
         return None, type(e).__name__
 
 
