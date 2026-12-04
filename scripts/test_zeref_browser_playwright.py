@@ -1,5 +1,6 @@
 import json
 import subprocess
+import urllib.request
 import threading
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -11,6 +12,14 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1] / "docs"
 PORT = 4173
 errors = []
+
+
+# Expected brain pin comes from the live pin file, not a literal: the pin
+# moves, and a hardcoded step goes stale and fails the next promotion.
+# This does not promote any pin; it checks the served brain matches the
+# repo's own pin file.
+PIN_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/lib/rawrphos-public-pin.json"
+EXPECTED_PIN = json.loads(urllib.request.urlopen(PIN_URL, timeout=60).read())["training_steps"]
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -112,7 +121,7 @@ try:
           if (localStorageKeys.length !== 0) throw new Error('localStorage keys were written: ' + localStorageKeys.join(','));
           return { step: manifest.provenance.training_steps, checkpointSha: manifest.provenance.checkpoint_sha256,
             onnxSha: digest, receiptSchema: receipt.schema, inputNames, outputNames, localStorageKeys };
-        }""")
+        }""".replace("48304", str(EXPECTED_PIN)))
 
         page.reload(wait_until="networkidle", timeout=60000)
         persisted = page.evaluate("""async () => {
@@ -136,7 +145,7 @@ try:
           if (!record || record.messages[0].content !== 'continuity check') throw new Error('canonical transcript did not survive reload');
           if (Object.keys(localStorage).length !== 0) throw new Error('localStorage is not empty after reload');
           return { state: state.status, turn: state.stepCount, transcriptIdentity: record.sessionKey };
-        }""")
+        }""".replace("48304", str(EXPECTED_PIN)))
         if errors:
             raise AssertionError("browser console errors: " + " | ".join(errors))
         print(json.dumps({"browser": result, "reload": persisted, "consoleErrors": errors}, sort_keys=True))
