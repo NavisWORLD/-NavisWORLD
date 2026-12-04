@@ -6,6 +6,53 @@ let lastReceipt = null;
 const el = (id) => document.getElementById(id);
 const fmt = (v, digits = 5) => Number.isFinite(Number(v)) ? Number(v).toFixed(digits) : "Unavailable";
 const setText = (id, value) => { el(id).textContent = value; };
+const fmtInt = (v) => Number.isInteger(v) ? v.toLocaleString("en-US") : "Unavailable";
+
+// Live Spark steps: her weights truly growing in real time. The number comes
+// only from the receipt (spark_live_step), never counted from nothing.
+// Between receipts it advances at the rate measured from the last two receipts
+// and re-syncs on each new receipt. If the receipt is older than 15 minutes
+// it stops and says it is waiting. The pin step is shown separately.
+const SPARK_STALE_MS = 15 * 60 * 1000;
+const SPARK_RATE_MAX = 100000;
+let sparkLast = null;
+let sparkRate = null;
+
+function sparkRender() {
+  const valueEl = el("spark-steps");
+  const detailEl = el("spark-steps-detail");
+  if (!valueEl || !detailEl) return;
+  if (!sparkLast) {
+    valueEl.textContent = "Waiting for next update";
+    detailEl.textContent = "Her live Spark steps will show here when the next receipt arrives.";
+    return;
+  }
+  const age = Date.now() - sparkLast.at;
+  if (age > SPARK_STALE_MS) {
+    valueEl.textContent = fmtInt(sparkLast.step);
+    detailEl.textContent = "Waiting for next update. Last verified step " + fmtInt(sparkLast.step) + ".";
+    return;
+  }
+  const shown = sparkRate ? Math.max(sparkLast.step, Math.floor(sparkLast.step + sparkRate * age / 1000)) : sparkLast.step;
+  valueEl.textContent = fmtInt(shown);
+  detailEl.textContent = "Her weights growing in real time, counted from her live Spark steps.";
+}
+
+function sparkFromReceipt(data) {
+  const step = data.spark_live_step;
+  const at = Date.parse(data.spark_live_step_at || "");
+  if (!Number.isInteger(step) || step < 0 || !Number.isFinite(at)) return;
+  if (sparkLast && at === sparkLast.at && step === sparkLast.step) return;
+  if (sparkLast && step > sparkLast.step && at > sparkLast.at) {
+    const dt = (at - sparkLast.at) / 1000;
+    const rate = dt > 0 ? (step - sparkLast.step) / dt : 0;
+    sparkRate = rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
+  } else {
+    sparkRate = null;
+  }
+  sparkLast = { step, at };
+  sparkRender();
+}
 
 function drawBars(values) {
   const root = el("polarity-bars");
@@ -72,6 +119,7 @@ function render(data, networkFailure = false) {
   setText("timestamp", data.generated_at_utc || "Unavailable");
   setText("source", data.source || "Unavailable");
   setText("receipt-status", data.title || "HER54 receipt loaded");
+  sparkFromReceipt(data);
 
   const age = Date.now() - Date.parse(data.generated_at_utc || "");
   const fresh = !networkFailure && Number.isFinite(age) && age >= 0 && age < FRESH_MS;
@@ -99,3 +147,4 @@ async function poll() {
 
 poll();
 setInterval(poll, POLL_MS);
+setInterval(sparkRender, 1000);
