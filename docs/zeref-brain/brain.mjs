@@ -51,6 +51,23 @@ async function storeModel(man, buf) {
   } catch { return false; }
 }
 
+// Crash fix (2026-12-04): a blob URL for the verified model already sitting in
+// Cache Storage. Building the ONNX session from this URL lets ONNX Runtime
+// read the bytes straight from the cache instead of from a second 96.7 MB
+// copy in the JS heap, so the big buffer can be freed BEFORE the session is
+// created. On a phone the old path held the JS copy and the WASM heap copy
+// at the same time, on top of the WASM compile spike, and iOS Safari killed
+// the tab for it. Returns null when the cache entry is missing.
+async function cachedModelUrl(man) {
+  if (!('caches' in self)) return null;
+  try {
+    const c = await caches.open(CACHE);
+    const hit = await c.match(new URL('zeref-step.onnx?sha256=' + man.onnx.sha256, BASE).href);
+    if (!hit) return null;
+    return URL.createObjectURL(await hit.blob());
+  } catch { return null; }
+}
+
 // The verified ONNX bytes for a manifest (cache first when useCache, else download + sha256 checks).
 // Shared by loadBrain and the replay test page (parity.html), which passes useCache:false so a test
 // build never replaces the page's cached brain. onProgress({phase, loaded, total})
@@ -99,9 +116,30 @@ export async function loadBrain(man, onProgress = () => {}) {
   let record = null, recordError = null;
   try { record = await loadRecord(BASE); } catch (err) { recordError = err && err.message ? err.message : 'quantum record unavailable'; }
   onProgress({ phase: 'starting his brain', loaded: man.onnx.bytes, total: man.onnx.bytes });
-  const session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled' });
-  const cached = from === 'download' ? await storeModel(man, buf) : true;
-  buf = null;
+  // Crash fix (2026-12-04): the verified bytes are already in Cache Storage
+  // (from === 'cache', or just stored above after a download), so build the
+  // session from the cache entry and drop the JS copy first. The old path
+  // handed the live 96.7 MB buffer to InferenceSession.create, so the JS heap
+  // copy, the WASM heap copy, and the WASM compile spike all peaked together
+  // and iOS Safari killed the tab. When the cache entry is unavailable for
+  // any reason, fall back to creating from the buffer we still hold.
+  let sessionUrl = null;
+  const stored = from === 'download' ? await storeModel(man, buf) : true;
+  sessionUrl = await cachedModelUrl(man);
+  let session;
+  if (sessionUrl) {
+    buf = null; // free the JS copy before the WASM heap copy peaks
+    try {
+      session = await ort.InferenceSession.create(sessionUrl, { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled' });
+    } finally {
+      URL.revokeObjectURL(sessionUrl);
+    }
+  } else {
+    // Cache entry unavailable: create from the verified buffer we still hold.
+    session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'disabled' });
+    buf = null;
+  }
+  const cached = stored;
   const sessionKey = 'bb-deada969';
   const restored = await restoreHebbianFastState({
     sessionKey,
