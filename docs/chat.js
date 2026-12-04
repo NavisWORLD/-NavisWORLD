@@ -256,14 +256,19 @@
   async function hasCached(man) {
     try { return 'caches' in window && !!(await (await caches.open('zeref-brain-v1')).match(new URL('zeref-brain/zeref-step.onnx?sha256=' + man.onnx.sha256, location.href).href)); } catch { return false; }
   }
+  // A newer approved checkpoint the pin poll found. It is loaded only when
+  // the user taps the brain button, never on its own: loading a second 96.7 MB
+  // brain while the first session is still alive doubles peak memory on a phone.
+  let pendingCandidate = null;
   function load() {
     if (loading) return loading;
+    const target = pendingCandidate || manifest;
     bGo.hidden = true; bWarn.hidden = true; bBar.hidden = false; bBar.value = 0;
-    loading = import('./zeref-brain/brain.mjs').then((m) => m.loadBrain(manifest, (p) => {
+    loading = import('./zeref-brain/brain.mjs').then((m) => m.loadBrain(target, (p) => {
       bBar.value = p.total ? p.loaded / p.total : 0;
       bLine.textContent = p.phase === 'downloading' ? 'downloading her brain: ' + mb(p.loaded) + ' of ' + mb(p.total) : p.phase + '…';
     })).then((b) => {
-      brain = b; bBar.hidden = true;
+      brain = b; manifest = target; pendingCandidate = null; bBar.hidden = true;
       bLine.textContent = 'her brain is running in this browser: pinned checkpoint step ' + manifest.provenance.training_steps +
         ' · sha256 ' + b.sha256.slice(0, 12) + ' verified · ' + (b.from === 'cache' ? 'from this device\'s cache' : 'downloaded') +
         ' in ' + b.seconds.toFixed(1) + 's' + (b.from === 'download' && !b.cached ? ' (this browser would not keep a copy)' : '');
@@ -286,17 +291,29 @@
       return;
     }
     const size = manifest.onnx.bytes;
-    if (await hasCached(manifest)) { load().catch(() => {}); return; }
+    // Crash fix (2026-12-04): the brain NEVER loads on its own. On a phone the
+    // cached 96.7 MB model auto-loading at page load, at the same time as the
+    // 3D scene mounts, pushed iOS Safari past its per-tab memory limit and the
+    // tab died; Safari reloaded the page, which auto-loaded again: a crash
+    // loop. The page must be alive and usable before the brain wakes, so the
+    // brain starts only on a tap, cached or not.
+    const cached = await hasCached(manifest);
     const cell = navigator.connection && (navigator.connection.type === 'cellular' || navigator.connection.saveData);
-    bLine.textContent = 'Her brain (pinned checkpoint step ' + manifest.provenance.training_steps + ') runs on your device. It is a one-time ' + mb(size) + ' download from this site; after that it opens from this browser\'s cache.';
-    bWarn.textContent = (cell ? 'You seem to be on cellular data. ' : '') + 'On cellular data this uses about ' + mb(size) + ' of your plan. Wi-Fi is best.';
-    bWarn.hidden = false; bGo.textContent = 'Load Zeref\'s brain (' + mb(size) + ')'; bGo.hidden = false;
+    bLine.textContent = cached
+      ? 'Her brain (pinned checkpoint step ' + manifest.provenance.training_steps + ') is saved on this device (' + mb(size) + '). Tap to wake her; the page stays light until then.'
+      : 'Her brain (pinned checkpoint step ' + manifest.provenance.training_steps + ') runs on your device. It is a one-time ' + mb(size) + ' download from this site; after that it opens from this browser\'s cache.';
+    bWarn.textContent = (cell ? 'You seem to be on cellular data. ' : '') + (cached ? '' : 'On cellular data this uses about ' + mb(size) + ' of your plan. Wi-Fi is best.');
+    bWarn.hidden = !cell && cached;
+    bGo.textContent = cached ? 'Wake Zeref\'s brain (from this device)' : 'Load Zeref\'s brain (' + mb(size) + ')';
+    bGo.hidden = false;
   }
   bGo.addEventListener('click', () => { load().catch(() => {}); });
 
-  // Keep the browser brain aligned with the approved public pin. The currently running
-  // session stays active while a candidate is downloaded, hash-checked, and initialized.
-  // Swap only after the new ONNX session is ready; conversation history remains untouched.
+  // Keep the browser brain aligned with the approved public pin. The poll only
+  // READS the small manifest and arms the button: a new checkpoint is loaded
+  // only on a tap. Auto-loading it would run a second 96.7 MB brain build
+  // while the first session is still alive, which is what killed the page
+  // on a phone. Conversation history remains untouched either way.
   const PIN_POLL_MS = 60 * 1000;
   let pinRefreshBusy = false;
   async function refreshApprovedPin() {
@@ -312,17 +329,10 @@
       if (!Number.isInteger(nextStep) || nextStep <= oldStep) {
         throw new Error('new manifest is not a forward checkpoint pin');
       }
-      bLine.textContent = 'A newer approved checkpoint is available (step ' + nextStep + '). Verifying it before switching…';
-      const nextBrain = await mod.loadBrain(candidate, (p) => {
-        bLine.textContent = 'Preparing Zeref step ' + nextStep + ': ' + p.phase +
-          (p.total ? ' · ' + mb(p.loaded) + ' / ' + mb(p.total) : '');
-      });
-      // Atomic reference swap: in-flight replies are never redirected to a half-loaded model.
-      brain = nextBrain;
-      manifest = candidate;
-      bLine.textContent = 'Zeref is now running approved checkpoint step ' + nextStep +
-        ' · sha256 ' + nextBrain.sha256.slice(0, 12) + ' verified · browser session updated';
-      send.disabled = false;
+      pendingCandidate = candidate;
+      bLine.textContent = 'A newer approved checkpoint is available (step ' + nextStep + '). Tap the button to switch; Zeref keeps running step ' + oldStep + ' until then.';
+      bGo.textContent = 'Switch to checkpoint step ' + nextStep;
+      bGo.hidden = false;
     } catch (err) {
       // Keep the old, working brain. Never label a failed candidate as live.
       bLine.textContent = 'Zeref remains on her previous verified checkpoint. New pin was not loaded: ' +
