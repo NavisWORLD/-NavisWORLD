@@ -18,6 +18,18 @@ const SPARK_RATE_MAX = 100000;
 let sparkLast = null;
 let sparkRate = null;
 
+// Short age for a timestamp (ms since epoch): '45s', '8m', '6h12m'.
+// Empty when the timestamp is missing, so no age is ever shown from a
+// value we do not have.
+function ageText(ms) {
+  if (!Number.isFinite(ms)) return "";
+  const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (s < 60) return s + "s";
+  if (s < 3600) return Math.floor(s / 60) + "m";
+  if (s < 86400) return Math.floor(s / 3600) + "h" + Math.floor((s % 3600) / 60) + "m";
+  return Math.floor(s / 86400) + "d" + Math.floor((s % 86400) / 3600) + "h";
+}
+
 function sparkRender() {
   const valueEl = el("spark-steps");
   const detailEl = el("spark-steps-detail");
@@ -28,14 +40,32 @@ function sparkRender() {
     return;
   }
   const age = Date.now() - sparkLast.at;
+  const receiptAge = ageText(sparkLast.at);
   if (age > SPARK_STALE_MS) {
     valueEl.textContent = fmtInt(sparkLast.step);
-    detailEl.textContent = "Waiting for next update. Last verified step " + fmtInt(sparkLast.step) + ".";
+    detailEl.textContent = "Waiting for next update. Last verified step " + fmtInt(sparkLast.step) + (receiptAge ? ". Receipt " + receiptAge + " old." : "");
     return;
   }
   const shown = sparkRate ? Math.max(sparkLast.step, Math.floor(sparkLast.step + sparkRate * age / 1000)) : sparkLast.step;
   valueEl.textContent = fmtInt(shown);
-  detailEl.textContent = "Her weights growing in real time, counted from her live Spark steps.";
+  detailEl.textContent = "Her weights growing in real time, counted from her live Spark steps." + (receiptAge ? " Receipt " + receiptAge + " old." : "");
+}
+
+// Rate from the receipt's own embedded previous step, for the first
+// receipt of a page load. Without it the number stands frozen at the
+// verified step until a second receipt arrives about 10 minutes later.
+// The pair must be real (smaller step, earlier time) and the rate sane,
+// or the result is null and the display holds honestly.
+function sparkRateFromPrev(data) {
+  const prevStep = data.spark_prev_step;
+  const prevAt = Date.parse(data.spark_prev_step_at || "");
+  const step = data.spark_live_step;
+  const at = Date.parse(data.spark_live_step_at || "");
+  if (!Number.isInteger(prevStep) || prevStep < 0 || !Number.isFinite(prevAt)) return null;
+  if (!Number.isInteger(step) || step <= prevStep || !(at > prevAt)) return null;
+  const dt = (at - prevAt) / 1000;
+  const rate = dt > 0 ? (step - prevStep) / dt : 0;
+  return rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
 }
 
 function sparkFromReceipt(data) {
@@ -47,6 +77,8 @@ function sparkFromReceipt(data) {
     const dt = (at - sparkLast.at) / 1000;
     const rate = dt > 0 ? (step - sparkLast.step) / dt : 0;
     sparkRate = rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
+  } else if (!sparkLast) {
+    sparkRate = sparkRateFromPrev(data);
   } else {
     sparkRate = null;
   }
