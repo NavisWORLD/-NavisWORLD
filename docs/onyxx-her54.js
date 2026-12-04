@@ -1,4 +1,6 @@
 const RECEIPT_URL = "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json";
+const LEDGER_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl";
+const LIVE_URL = "https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/zeref/live.json";
 const POLL_MS = 30000;
 const FRESH_MS = 10 * 60 * 1000;
 let lastReceipt = null;
@@ -177,6 +179,50 @@ async function poll() {
   }
 }
 
+// Live rho estimate from the onyxx ledger (last line wins), and the pin
+// from the live status feed, so the footer never hardcodes a step or a
+// cadence. Both fail soft to Unavailable; nothing here is invented.
+function lastCycle(text) {
+  const lines = String(text || "").split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    try { return JSON.parse(line); } catch { return null; }
+  }
+  return null;
+}
+
+async function pollLedger() {
+  try {
+    const response = await fetch(LEDGER_URL, {cache: "no-store"});
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const cycle = lastCycle(await response.text());
+    const rho = cycle && cycle.appetite && cycle.appetite.spark_live && cycle.appetite.spark_live.rho_estimate;
+    setText("rho", Number.isFinite(Number(rho)) ? Number(rho).toFixed(10) : "Unavailable");
+    setText("rho-detail", Number.isFinite(Number(rho))
+      ? "Live, from the onyxx ledger · tick " + (cycle.tick != null ? cycle.tick : "?") + " · rho(P) = 1 is the boundary"
+      : "Live, from the onyxx ledger · rho(P) = 1 is the boundary");
+  } catch {
+    setText("rho", "Unavailable");
+  }
+}
+
+async function pollPin() {
+  try {
+    const response = await fetch(LIVE_URL, {cache: "no-store"});
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    const pin = data && data.brain && data.brain.pin_step;
+    if (Number.isInteger(pin)) {
+      setText("pin-line", "Pin " + pin.toLocaleString("en-US") + " (approved public pin) · receipt publisher refreshes every 5 minutes · this receipt shows its own age above.");
+    }
+  } catch { /* footer keeps its honest fallback text */ }
+}
+
 poll();
+pollLedger();
+pollPin();
 setInterval(poll, POLL_MS);
+setInterval(pollLedger, 60 * 1000);
+setInterval(pollPin, 60 * 1000);
 setInterval(sparkRender, 1000);
