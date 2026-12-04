@@ -75,6 +75,63 @@
     }
   }
 
+  // Live Spark steps timer: her weights truly growing in real time. The number
+  // comes only from the HER54 receipt (spark_live_step), never counted from
+  // nothing. Between receipts it advances at the rate measured from the last
+  // two receipts and re-syncs on each new receipt. If the receipt is older
+  // than 15 minutes it stops and says it is waiting. The pin step stays in
+  // the growth line above, separate from this number.
+  const RECEIPT_URL = 'https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json';
+  const SPARK_STALE_MS = 15 * 60 * 1000;
+  const SPARK_POLL_MS = 30 * 1000;
+  const SPARK_RATE_MAX = 100000;
+  let sparkLast = null, sparkRate = null, sparkBusy = false;
+  function sparkShow() {
+    const node = $('spark-timer');
+    if (!node) return;
+    if (!sparkLast) {
+      node.textContent = 'Her live Spark steps: waiting for next update';
+      return;
+    }
+    const age = Date.now() - sparkLast.at;
+    if (age > SPARK_STALE_MS) {
+      node.textContent = 'Her live Spark steps: waiting for next update (last verified ' + sparkLast.step.toLocaleString('en-US') + ')';
+      return;
+    }
+    const shown = sparkRate ? Math.max(sparkLast.step, Math.floor(sparkLast.step + sparkRate * age / 1000)) : sparkLast.step;
+    node.textContent = 'Her live Spark steps: ' + shown.toLocaleString('en-US') + ' and growing';
+  }
+  function sparkFromReceipt(data) {
+    const step = data && data.spark_live_step;
+    const at = Date.parse((data && data.spark_live_step_at) || '');
+    if (!Number.isInteger(step) || step < 0 || !Number.isFinite(at)) return;
+    if (sparkLast && at === sparkLast.at && step === sparkLast.step) return;
+    if (sparkLast && step > sparkLast.step && at > sparkLast.at) {
+      const dt = (at - sparkLast.at) / 1000;
+      const rate = dt > 0 ? (step - sparkLast.step) / dt : 0;
+      sparkRate = rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
+    } else {
+      sparkRate = null;
+    }
+    sparkLast = { step, at };
+    sparkShow();
+  }
+  async function sparkPoll() {
+    if (sparkBusy) return;
+    sparkBusy = true;
+    try {
+      const r = await fetch(RECEIPT_URL, { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const data = await r.json();
+      if (data.schema !== 'onyxx-her54-receipt/v1') throw new Error('Unexpected receipt schema');
+      sparkFromReceipt(data);
+    } catch (err) {
+      sparkShow();
+    } finally {
+      sparkBusy = false;
+    }
+  }
+
   // Tell the 3D Moonwraith a real chat event happened (listen / think / reply / error).
   // The viewer plans the shape of the reaction from recorded state; this only names the event.
   function signal(phase) {
@@ -415,4 +472,7 @@
   audio.addEventListener('play', () => setPlaying(true));
   audio.addEventListener('pause', () => setPlaying(false));
   shelf();
+  sparkPoll();
+  setInterval(sparkPoll, SPARK_POLL_MS);
+  setInterval(sparkShow, 1000);
 })();
