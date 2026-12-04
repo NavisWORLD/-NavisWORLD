@@ -168,6 +168,34 @@
     }
   }
 
+
+  // Live device senses, when the visitor turned them on in Her senses
+  // above: the sender (onyxx-sender.mjs) publishes each fresh MEASURED
+  // summary on window.__zerefOnyxx. Off means off: no numbers, and this
+  // reads exactly as the text-only line it replaces.
+  function sensorStatusText() {
+    try {
+      const s = window.__zerefOnyxx && window.__zerefOnyxx.summary;
+      if (!s) return 'text-only session; no live device sensors supplied';
+      const parts = [];
+      if (s.sight) parts.push('sight MEASURED brightness ' + s.sight.brightness + ', hue ' + s.sight.hue + ', motion ' + s.sight.motion + ', gaze ' + s.sight.gazeX + ', ' + s.sight.gazeY);
+      if (s.sound) parts.push('sound MEASURED loudness ' + s.sound.loudness + ', pitch ' + s.sound.pitchHz + ' Hz');
+      if (!parts.length) return 'text-only session; no live device sensors supplied';
+      const n = window.__zerefOnyxx.notice;
+      return 'live device senses on: ' + parts.join('; ') + (n ? '. Latest notice: ' + n : '');
+    } catch { return 'text-only session; no live device sensors supplied'; }
+  }
+  function sensorMetaText() {
+    try {
+      const s = window.__zerefOnyxx && window.__zerefOnyxx.summary;
+      if (!s) return 'no live sensor data supplied';
+      const on = [];
+      if (s.sight) on.push('sight');
+      if (s.sound) on.push('sound');
+      return on.length ? 'live senses: ' + on.join(' and ') + ' on (MEASURED)' : 'no live sensor data supplied';
+    } catch { return 'no live sensor data supplied'; }
+  }
+
   // Tell the 3D Moonwraith a real chat event happened (listen / think / reply / error).
   // The viewer plans the shape of the reaction from recorded state; this only names the event.
   function signal(phase) {
@@ -403,7 +431,7 @@
         const thoughtPrompt = agency.buildIndependentThoughtPrompt({
           checkpointStep: step,
           adaptiveTurn: (r.adaptiveState && r.adaptiveState.turn) || 0,
-          sensorStatus: 'text-only session; no live device sensors supplied',
+          sensorStatus: sensorStatusText(),
         });
         independent = await brain.talk(
           [...h, { role: 'user', content: text }, { role: 'assistant', content: r.text }],
@@ -422,7 +450,7 @@
       await remember(savedMessages);
       const pinNote = liveStep !== null && liveStep !== step ? ' · her pin is now step ' + liveStep + ' (this page still runs step ' + step + ')' : '';
       const how = useDice ? qm.modeLabel(brain.record) : 'greedy (the same thread always gets the same reply)' + (dice && brain.recordError ? '; quantum record unavailable: ' + brain.recordError : '');
-      const b = bubble('him', 'Zeref · unedited direct answer · pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · no live sensor data supplied' + pinNote + ' · ' + hhmm(new Date()), r.text);
+      const b = bubble('him', 'Zeref · unedited direct answer · pinned checkpoint step ' + step + ' · ' + how + ' · approved knowledge context · ' + sensorMetaText() + pinNote + ' · ' + hhmm(new Date()), r.text);
       const rc = document.createElement('div'); rc.className = 'receipt';
       rc.textContent = useDice ? 'receipt: ' + r.receipt.label + ' · ' + r.receipt.shots_by_class.measured_ibm_hardware.toLocaleString('en-US') + ' measured IBM rounds, ' + r.receipt.shots_by_class.other + ' other · record seed ' + r.receipt.record_seed_sha256.slice(0, 12) + ' · turn seed ' + r.receipt.turn_seed.slice(0, 16) + ' · roll ' + r.receipt.roll + ' · prompt ' + r.receipt.prompt_ids_sha256.slice(0, 12) + ' · T ' + r.receipt.temperature + ' top-k ' + r.receipt.top_k + ' · replayable, not live quantum'
         : 'receipt: greedy (argmax), no dice';
