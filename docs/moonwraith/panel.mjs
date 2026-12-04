@@ -18,6 +18,26 @@ ensureWorldBackdrop(el, 'zeref');
 let started = false;
 let view = null;
 
+// Crash fix (2026-12-04): on iOS the 3D scene must NOT mount on its own.
+// canRun3D() cannot see a low-memory iPhone because Safari does not expose
+// navigator.deviceMemory, so every iPhone passed the gate and the scene
+// (three.js, the 2.8 MB model, the WebGL context) mounted at the same moment
+// the 96.7 MB brain auto-loaded: iOS Safari killed the tab for memory, then
+// reloaded the page, which did it all again. On iOS the 2D portrait stays
+// until the user taps the stage; the tap mounts the 3D body.
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent || '') ||
+  (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+const LOW_MEMORY = typeof navigator.deviceMemory === 'number' && navigator.deviceMemory < 4;
+function needsTapFor3D() { return IS_IOS || LOW_MEMORY; }
+let tapArmed = false;
+function armTapFor3D() {
+  if (tapArmed) return;
+  tapArmed = true;
+  st.textContent = withWorldCaption('2D portrait · tap her to see her in 3D');
+  el.style.cursor = 'pointer';
+  el.addEventListener('click', () => { el.style.cursor = ''; start(); }, { once: true });
+}
+
 // Own the liveness fetch here (not in chat.js, so the 3-fetch rule stays).
 // Overwrites #status / #growth when the public endpoint answers, and falls
 // back to the committed zeref/ files if it cannot be read.
@@ -99,7 +119,7 @@ window.addEventListener('zeref-chat', (e) => {
   if (view && phase) view.setPhase(phase);
 });
 
-new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) start(); }).observe(el);
+new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { if (needsTapFor3D()) armTapFor3D(); else start(); } }).observe(el);
 
 // 2D fallback: still pulse the portrait from the live bands while the song plays.
 (function loop2d() {
