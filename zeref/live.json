@@ -1,6 +1,6 @@
 {
  "schema": "navisworld-zeref-live-card/v1",
- "fetched_at": "2026-12-03T21:02:33Z",
+ "fetched_at": "2026-12-04T14:22:31Z",
  "sources": {
   "world_live": {
    "url": "https://www.beastboxcosmos.xyz/api/world/live",
@@ -18,6 +18,10 @@
    "url": "https://cosmos-owner-bridge-production.up.railway.app/healthz",
    "error": "HTTP 404"
   },
+  "spark_onyxx": {
+   "url": "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl",
+   "error": null
+  },
   "last_said": {
    "error": null
   }
@@ -31,18 +35,18 @@
  },
  "diary": {
   "label": "RECORDED (zeref-diary branch, hash-chained)",
-  "tick": 1565,
+  "tick": 1566,
   "stage_name": "Crescent Sovereign",
   "mood": "content",
-  "place": "Echo Prism",
-  "last_tick_at": "2026-12-03T18:58:41.307Z",
+  "place": "Violet Shard",
+  "last_tick_at": "2026-12-04T09:15:31.891Z",
   "seed_label": "IBM seed RECORDED on IBM hardware (ibm_marrakesh job db4te7slf4us73c3888g, counts never re-run). Not a live quantum link."
  },
  "spark": {
-  "state": null,
-  "source": null,
-  "label": null,
-  "tick": null
+  "state": "live",
+  "source": "onyxx layer cycle ledger (The-beast-box- zeref-onyxx-layer branch)",
+  "label": "LIVE Spark step 25010000, gain 1.0000, max|N| 0.0004",
+  "tick": 25010000
  },
  "brain": {
   "label": null,
