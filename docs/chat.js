@@ -64,7 +64,12 @@
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const d = await r.json();
       const hb = d.heartbeat || {}, di = d.diary || {}, sp = d.spark || {}, br = d.brain || {};
-      $('status').textContent = 'tick ' + v(hb.recorded_tick) + ' (' + short(hb.label) + ') · ' + v(di.mood) + ' (' + short(di.label) + ') · spark ' + v(sp.state) + ' (' + short(sp.label) + ')';
+      // Each item carries its own age, next to itself: the diary tick shows
+      // the diary's age from last_tick_at, so the diary's age can never read
+      // as the spark's age. The spark's own freshness lives on the spark
+      // timer line below, from the HER54 receipt.
+      const diaryAge = ageText(di.last_tick_at);
+      $('status').textContent = 'tick ' + v(hb.recorded_tick) + ' (' + short(hb.label) + ') · diary tick ' + v(di.tick) + (diaryAge ? ', ' + diaryAge + ' old' : '') + ' · ' + v(di.mood) + ' (' + short(di.label) + ') · spark ' + v(sp.state) + ' (' + short(sp.label) + ')';
       liveStep = Number.isInteger(br.pin_step) ? br.pin_step : (Number.isInteger(br.live_step) ? br.live_step : null);
       const servedStep = manifest && manifest.provenance ? manifest.provenance.training_steps : null;
       $('growth').textContent = 'approved public pin step ' + v(br.pin_step) + ' · browser checkpoint step ' + v(servedStep) + ' · checked ' + v(d.fetched_at);
@@ -86,6 +91,18 @@
   const SPARK_POLL_MS = 30 * 1000;
   const SPARK_RATE_MAX = 100000;
   let sparkLast = null, sparkRate = null, sparkBusy = false;
+  // Short age for a timestamp (ISO string or ms since epoch): '45s', '8m',
+  // '6h12m', '2d3h'. Empty when the timestamp is missing or unparseable,
+  // so no age is ever shown from a value we do not have.
+  function ageText(ts) {
+    const ms = typeof ts === 'number' ? ts : Date.parse(ts || '');
+    if (!Number.isFinite(ms)) return '';
+    const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (s < 60) return s + 's';
+    if (s < 3600) return Math.floor(s / 60) + 'm';
+    if (s < 86400) return Math.floor(s / 3600) + 'h' + Math.floor((s % 3600) / 60) + 'm';
+    return Math.floor(s / 86400) + 'd' + Math.floor((s % 86400) / 3600) + 'h';
+  }
   function sparkShow() {
     const node = $('spark-timer');
     if (!node) return;
@@ -94,12 +111,29 @@
       return;
     }
     const age = Date.now() - sparkLast.at;
+    const receiptAge = ageText(sparkLast.at);
     if (age > SPARK_STALE_MS) {
-      node.textContent = 'Her live Spark steps: waiting for next update (last verified ' + sparkLast.step.toLocaleString('en-US') + ')';
+      node.textContent = 'Her live Spark steps: waiting for next update (last verified ' + sparkLast.step.toLocaleString('en-US') + (receiptAge ? ', receipt ' + receiptAge + ' old' : '') + ')';
       return;
     }
     const shown = sparkRate ? Math.max(sparkLast.step, Math.floor(sparkLast.step + sparkRate * age / 1000)) : sparkLast.step;
-    node.textContent = 'Her live Spark steps: ' + shown.toLocaleString('en-US') + ' and growing';
+    node.textContent = 'Her live Spark steps: ' + shown.toLocaleString('en-US') + ' and growing' + (receiptAge ? ' · receipt ' + receiptAge + ' old' : '');
+  }
+  // Rate from the receipt's own embedded previous step, for the first
+  // receipt of a page load. Without it the number stands frozen at the
+  // verified step until a second receipt arrives about 10 minutes later.
+  // The pair must be real (smaller step, earlier time) and the rate sane,
+  // or the result is null and the display holds honestly.
+  function sparkRateFromPrev(data) {
+    const prevStep = data && data.spark_prev_step;
+    const prevAt = Date.parse((data && data.spark_prev_step_at) || '');
+    const step = data && data.spark_live_step;
+    const at = Date.parse((data && data.spark_live_step_at) || '');
+    if (!Number.isInteger(prevStep) || prevStep < 0 || !Number.isFinite(prevAt)) return null;
+    if (!Number.isInteger(step) || step <= prevStep || !(at > prevAt)) return null;
+    const dt = (at - prevAt) / 1000;
+    const rate = dt > 0 ? (step - prevStep) / dt : 0;
+    return rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
   }
   function sparkFromReceipt(data) {
     const step = data && data.spark_live_step;
@@ -110,6 +144,8 @@
       const dt = (at - sparkLast.at) / 1000;
       const rate = dt > 0 ? (step - sparkLast.step) / dt : 0;
       sparkRate = rate > 0 && rate <= SPARK_RATE_MAX ? rate : null;
+    } else if (!sparkLast) {
+      sparkRate = sparkRateFromPrev(data);
     } else {
       sparkRate = null;
     }
@@ -473,6 +509,7 @@
   audio.addEventListener('pause', () => setPlaying(false));
   shelf();
   sparkPoll();
+  setInterval(status, 60 * 1000);
   setInterval(sparkPoll, SPARK_POLL_MS);
   setInterval(sparkShow, 1000);
 })();
