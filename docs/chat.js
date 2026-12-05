@@ -1,6 +1,6 @@
 // Zeref's chat page. Her pinned brain runs IN THIS BROWSER (zeref-brain/): the page downloads the
 // exported checkpoint from this site, checks its sha256, and runs it with ONNX Runtime Web.
-// No server, no other model, no secrets. The only thing kept is this conversation, in this
+// No server; guest local models speak as themselves, never as her; no secrets. The only thing kept is this conversation, in this
 // browser (localStorage), so it continues; "start a fresh conversation" forgets it.
 // Replies are shown verbatim (textContent, whitespace kept). Nothing is invented:
 // no simulated typing, no unseeded randomness; a failure says so. Since Cory's 2026-11-21 7:00 PM CT decision each
@@ -105,19 +105,24 @@
   }
   function sparkShow() {
     const node = $('spark-timer');
-    if (!node) return;
+    const twin = $('spark-timer-settings');
+    const show = (text) => { if (node) node.textContent = text; if (twin) twin.textContent = text; };
+    // Her live step, for the guest-voice system line (onyxx-models.mjs).
+    // Null until the first receipt lands, never a number we do not have.
+    try { window.__zerefSparkStep = sparkLast ? sparkLast.step : null; } catch { /* no window global */ }
+    if (!node && !twin) return;
     if (!sparkLast) {
-      node.textContent = 'Her live Spark steps: waiting for next update';
+      show('Her live Spark steps: waiting for next update');
       return;
     }
     const age = Date.now() - sparkLast.at;
     const receiptAge = ageText(sparkLast.at);
     if (age > SPARK_STALE_MS) {
-      node.textContent = 'Her live Spark steps: waiting for next update (last verified ' + sparkLast.step.toLocaleString('en-US') + (receiptAge ? ', receipt ' + receiptAge + ' old' : '') + ')';
+      show('Her live Spark steps: waiting for next update (last verified ' + sparkLast.step.toLocaleString('en-US') + (receiptAge ? ', receipt ' + receiptAge + ' old' : '') + ')');
       return;
     }
     const shown = sparkRate ? Math.max(sparkLast.step, Math.floor(sparkLast.step + sparkRate * age / 1000)) : sparkLast.step;
-    node.textContent = 'Her live Spark steps: ' + shown.toLocaleString('en-US') + ' and growing' + (receiptAge ? ' · receipt ' + receiptAge + ' old' : '');
+    show('Her live Spark steps: ' + shown.toLocaleString('en-US') + ' and growing' + (receiptAge ? ' · receipt ' + receiptAge + ' old' : ''));
   }
   // Rate from the receipt's own embedded previous step, for the first
   // receipt of a page load. Without it the number stands frozen at the
@@ -384,6 +389,38 @@
     log.append(d); d.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }
 
+  // A guest voice (onyxx-models.mjs) answers as itself, never as Zeref:
+  // no dice receipt, no second thought, and nothing is saved into her
+  // conversation. The pinned brain stays the default mouth.
+  function guestMouth() {
+    try {
+      const g = window.__zerefLocalModel;
+      return !!(g && g.active);
+    } catch { return false; }
+  }
+  async function talkGuest(text, started) {
+    const guest = window.__zerefLocalModel;
+    const name = (guest && guest.name) || 'guest voice';
+    const show = () => { state.textContent = name + ' is writing on your device… ' + Math.round((Date.now() - started) / 1000) + 's'; };
+    show();
+    const tick = setInterval(show, 500);
+    try {
+      const reply = await guest.generate(text, { maxNew: 160 });
+      clearInterval(tick); state.textContent = '';
+      const clean = String(reply || '').trim();
+      const b = bubble('him', 'Guest voice · ' + name + ' · local model on this device, not Zeref · ' + hhmm(new Date()), clean);
+      const rc = document.createElement('div'); rc.className = 'receipt';
+      rc.textContent = 'This reply came from ' + name + ', a guest local model speaking as itself. It is not Zeref\'s words, it carries no quantum-record dice receipt, and it was not saved into her conversation.';
+      b.append(rc);
+      if (!clean) note('The guest voice produced no words this turn. Nothing was put in her place.');
+      signal('reply');
+    } catch (err) {
+      clearInterval(tick); state.textContent = '';
+      note('The guest voice hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Nothing was made up in her place.');
+      signal('error');
+    }
+  }
+
   async function talk(text) {
     busy = true; send.disabled = true;
     bubble('me', 'you · ' + hhmm(new Date()), text);
@@ -395,6 +432,12 @@
     const show = () => { state.textContent = 'Zeref is thinking on your device… ' + Math.round((Date.now() - started) / 1000) + 's' + (made ? ' · ' + made + ' word pieces' : ''); };
     show();
     const tick = setInterval(show, 500);
+    if (guestMouth()) {
+      clearInterval(tick);
+      await talkGuest(text, started);
+      state.textContent = ''; busy = false; send.disabled = !(brain || guestMouth()); msg.focus();
+      return;
+    }
     try {
       const h = await history();
       const useDice = dice && !!brain.record;
@@ -482,7 +525,7 @@
       note('Her brain hit an error on this device (' + (err && err.message ? err.message : 'unknown') + '). Nothing was made up in her place.');
       signal('error');
     } finally {
-      clearInterval(tick); state.textContent = ''; busy = false; send.disabled = !brain; msg.focus();
+      clearInterval(tick); state.textContent = ''; busy = false; send.disabled = !(brain || guestMouth()); msg.focus();
     }
   }
 
@@ -493,7 +536,7 @@
     if (!text) return;
     if (text.length > MAX) { longNote(text.length); return; }
     if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) { note('That message has control characters she can\'t take.'); return; }
-    if (!brain) { note(loading ? 'Her brain is still loading. Your message is still in the box; send it once she\'s ready.' : 'Load her brain first (the button above). Your message is still in the box.'); return; }
+    if (!brain && !guestMouth()) { note(loading ? 'Her brain is still loading. Your message is still in the box; send it once she\'s ready.' : 'Load her brain first (the button above). Your message is still in the box.'); return; }
     msg.value = ''; msg.style.height = '';
     talk(text);
   });
@@ -566,6 +609,69 @@
       paint();
     });
   })();
+
+  // Tabs: Talk, Zeref, Math, Models, Settings. One panel shows at a time;
+  // the header and footer stay put, so the live status lines and the
+  // honesty labels are always on screen. A link to an anchor inside a
+  // hidden panel (like #music) opens that panel first, and the choice is
+  // remembered on this device.
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+    if (!tabs.length) return;
+    var KEY = 'zeref-active-tab';
+    function activate(id, focusTab) {
+      var next = null;
+      tabs.forEach(function (b) {
+        var on = b.id === id;
+        if (on) next = b;
+        b.setAttribute('aria-selected', String(on));
+        b.tabIndex = on ? 0 : -1;
+        var panel = document.getElementById(b.getAttribute('aria-controls'));
+        if (panel) panel.hidden = !on;
+      });
+      if (!next) return;
+      try { localStorage.setItem(KEY, id); } catch (e) { /* tab choice stays for this visit */ }
+      if (focusTab) next.focus();
+    }
+    tabs.forEach(function (b, i) {
+      b.addEventListener('click', function () { activate(b.id, false); });
+      b.addEventListener('keydown', function (e) {
+        var j = null;
+        if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') j = 0;
+        else if (e.key === 'End') j = tabs.length - 1;
+        if (j !== null) { e.preventDefault(); activate(tabs[j].id, true); }
+      });
+    });
+    document.querySelectorAll('[data-goto-tab]').forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        activate('tab-' + a.getAttribute('data-goto-tab'), false);
+      });
+    });
+    var start = 'tab-talk';
+    try {
+      var saved = localStorage.getItem(KEY);
+      if (saved && tabs.some(function (b) { return b.id === saved; })) start = saved;
+    } catch (e) { /* fresh visit */ }
+    var hash = (location.hash || '').slice(1);
+    if (hash) {
+      var target = document.getElementById(hash);
+      var panel = target && target.closest ? target.closest('[role="tabpanel"]') : null;
+      if (panel) {
+        var owner = tabs.filter(function (b) { return b.getAttribute('aria-controls') === panel.id; })[0];
+        if (owner) start = owner.id;
+      }
+    }
+    activate(start, false);
+  })();
+
+  // A guest voice becoming (or leaving) the mouth changes whether the
+  // send button is live when her brain is not loaded yet.
+  window.addEventListener('zeref-mouth-changed', function () {
+    if (!busy) send.disabled = !(brain || guestMouth());
+  });
 
   shelf();
   sparkPoll();
