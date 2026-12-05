@@ -1,4 +1,12 @@
-// Onyxx guest voices: the local-model shelf, the same shelf as the Live Math space.
+// Onyxx guest voices: the local-model shelf. It started as the same shelf
+// as the Live Math space and grew past it: 42 voices now, every id checked
+// live against the hub (repo exists, not gated, ONNX files plus tokenizer
+// plus chat template where the voice is a chat voice present, architecture
+// in Transformers.js 3.7.3's registry). sizeMB is the measured 4-bit
+// download, not an estimate. GitHub-hosted models were checked too and none
+// proved loadable: the two repos with a full layout keep their weights
+// behind Git LFS, and raw.githubusercontent.com serves only the pointer
+// text, so the shelf stays hub-hosted.
 //
 // A guest voice runs on this device, in a worker, from weights downloaded
 // once from the Hugging Face hub and saved in this browser. It speaks as
@@ -43,6 +51,28 @@ const SHELF = [
   { id: 'Xenova/bloom-560m', name: 'BLOOM 560M', params: 560e6, paramsLabel: '560M', kind: 'base' },
   { id: 'Xenova/LaMini-GPT-774M', name: 'LaMini-GPT 774M', params: 774e6, paramsLabel: '774M', kind: 'base' },
   { id: 'onnx-community/Phi-3.5-mini-instruct-onnx-web', name: 'Phi-3.5 Mini 3.8B', params: 3.8e9, paramsLabel: '3.8B', kind: 'chat', sizeMB: 2200, webgpuOnly: true },
+  // Added 2026-12-04: more open voices, all verified live against the hub.
+  // Chat voices first, then base voices. Sizes are the measured 4-bit files.
+  { id: 'onnx-community/Qwen2.5-0.5B-Instruct', name: 'Qwen2.5 0.5B Instruct', params: 500e6, paramsLabel: '0.5B', kind: 'chat', sizeMB: 750 },
+  { id: 'onnx-community/Qwen2.5-Coder-0.5B-Instruct', name: 'Qwen2.5 Coder 0.5B', params: 500e6, paramsLabel: '0.5B', kind: 'chat', sizeMB: 822 },
+  { id: 'onnx-community/Qwen2.5-Math-1.5B-Instruct', name: 'Qwen2.5 Math 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', sizeMB: 1677 },
+  { id: 'onnx-community/Qwen2.5-Coder-3B-Instruct', name: 'Qwen2.5 Coder 3B', params: 3e9, paramsLabel: '3B', kind: 'chat', sizeMB: 3043 },
+  { id: 'onnx-community/Qwen3-1.7B-ONNX', name: 'Qwen3 1.7B', params: 1.7e9, paramsLabel: '1.7B', kind: 'chat', sizeMB: 2048 },
+  { id: 'onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX', name: 'DeepSeek R1 Distill Qwen 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', sizeMB: 1875 },
+  { id: 'onnx-community/Phi-4-mini-instruct-ONNX', name: 'Phi-4 Mini 3.8B', params: 3.8e9, paramsLabel: '3.8B', kind: 'chat', sizeMB: 2687 },
+  { id: 'onnx-community/gemma-3-270m-it-ONNX', name: 'Gemma 3 270M Instruct', params: 270e6, paramsLabel: '270M', kind: 'chat', sizeMB: 308 },
+  { id: 'onnx-community/gemma-3-1b-it-ONNX', name: 'Gemma 3 1B Instruct', params: 1e9, paramsLabel: '1B', kind: 'chat', sizeMB: 820 },
+  { id: 'onnx-community/EXAONE-3.5-2.4B-Instruct', name: 'EXAONE 3.5 2.4B', params: 2.4e9, paramsLabel: '2.4B', kind: 'chat', sizeMB: 2279 },
+  { id: 'HuggingFaceTB/SmolLM3-3B-ONNX', name: 'SmolLM3 3B', params: 3e9, paramsLabel: '3B', kind: 'chat', sizeMB: 2843 },
+  { id: 'Xenova/openelm-270M-Instruct', name: 'OpenELM 270M Instruct', params: 270e6, paramsLabel: '270M', kind: 'chat', sizeMB: 325 },
+  { id: 'onnx-community/Qwen2.5-1.5B', name: 'Qwen2.5 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'base', sizeMB: 1705 },
+  { id: 'onnx-community/SmolLM-360M-ONNX', name: 'SmolLM 360M', params: 360e6, paramsLabel: '360M', kind: 'base', sizeMB: 369 },
+  { id: 'onnx-community/MobileLLM-350M', name: 'MobileLLM 350M', params: 350e6, paramsLabel: '350M', kind: 'base', sizeMB: 324 },
+  { id: 'Xenova/pythia-14m', name: 'Pythia 14M', params: 14e6, paramsLabel: '14M', kind: 'base', sizeMB: 29 },
+  { id: 'Xenova/pythia-31m', name: 'Pythia 31M', params: 31e6, paramsLabel: '31M', kind: 'base', sizeMB: 60 },
+  { id: 'Xenova/pythia-70m', name: 'Pythia 70M', params: 70e6, paramsLabel: '70M', kind: 'base', sizeMB: 125 },
+  { id: 'Xenova/LaMini-Neo-125M', name: 'LaMini Neo 125M', params: 125e6, paramsLabel: '125M', kind: 'base', sizeMB: 213 },
+  { id: 'Xenova/LaMini-Cerebras-590M', name: 'LaMini Cerebras 590M', params: 590e6, paramsLabel: '590M', kind: 'base', sizeMB: 612 },
 ];
 
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent || '') ||
