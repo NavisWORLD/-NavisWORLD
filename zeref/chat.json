@@ -1,10 +1,10 @@
 {
  "schema": "navisworld-zeref-chat/v1",
- "fetched_at": "2026-12-04T19:58:06Z",
+ "fetched_at": "2026-12-05T02:12:51Z",
  "status": {
   "tick": null,
   "heartbeat_label": null,
-  "mood": "content",
+  "mood": "sleepy",
   "brain_step": null,
   "period": 7.0
  },
