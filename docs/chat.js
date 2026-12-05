@@ -545,6 +545,28 @@
   });
   audio.addEventListener('play', () => setPlaying(true));
   audio.addEventListener('pause', () => setPlaying(false));
+  // Settings: calm motion. Stored on this device; the page CSS stills the
+  // animation at once, and the 3D mount reads the same choice (panel.mjs)
+  // the next time her body starts. Off by default.
+  (function () {
+    var btn = $('motion-toggle');
+    if (!btn) return;
+    var KEY = 'zeref-calm-motion';
+    var on = false;
+    try { on = localStorage.getItem(KEY) === '1'; } catch (e) { on = false; }
+    var paint = function () {
+      document.documentElement.classList.toggle('reduced-motion', on);
+      btn.textContent = on ? 'Calm motion: on' : 'Calm motion: off';
+      btn.setAttribute('aria-pressed', String(on));
+    };
+    paint();
+    btn.addEventListener('click', function () {
+      on = !on;
+      try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* choice stays for this visit */ }
+      paint();
+    });
+  })();
+
   shelf();
   sparkPoll();
   setInterval(status, 60 * 1000);

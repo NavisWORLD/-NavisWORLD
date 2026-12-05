@@ -1,0 +1,115 @@
+// Onyxx ledger strip, math card rho, and dimension rows on the index page.
+// Everything here comes from one public file: the onyxx cycle ledger
+// (The-beast-box-, zeref-onyxx-layer branch), read as JSONL, last line wins.
+// No number is invented: a missing field shows as unavailable, and the
+// sensors line shows off when the ledger says null, never a 0 placeholder.
+// The bio packet age uses its published commit date, 2026-11-09T20:03:55Z,
+// because the packet itself carries no timestamp inside it.
+'use strict';
+(function () {
+  var LEDGER_URL = 'https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl';
+  var BIO_PACKET_PUBLISHED = Date.parse('2026-11-09T20:03:55Z');
+  var POLL_MS = 60 * 1000;
+
+  function $(id) { return document.getElementById(id); }
+  function set(id, text) { var n = $(id); if (n) n.textContent = text; }
+  function fmtInt(v) { return Number.isInteger(v) ? v.toLocaleString('en-US') : 'unavailable'; }
+  function fmtFixed(v, digits) {
+    return (typeof v === 'number' && isFinite(v)) ? v.toFixed(digits) : 'unavailable';
+  }
+
+  // Short age for a timestamp (ms since epoch): '45s', '8m', '6h12m', '25d3h'.
+  // Empty when the timestamp is missing, so no age is ever shown from a
+  // value we do not have.
+  function ageText(ms) {
+    if (!Number.isFinite(ms)) return '';
+    var s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (s < 60) return s + 's';
+    if (s < 3600) return Math.floor(s / 60) + 'm';
+    if (s < 86400) return Math.floor(s / 3600) + 'h' + Math.floor((s % 3600) / 60) + 'm';
+    return Math.floor(s / 86400) + 'd' + Math.floor((s % 86400) / 3600) + 'h';
+  }
+
+  function lastCycle(text) {
+    var lines = String(text || '').split('\n');
+    for (var i = lines.length - 1; i >= 0; i--) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      try { return JSON.parse(line); } catch (e) { return null; }
+    }
+    return null;
+  }
+
+  function render(cycle) {
+    var app = (cycle && cycle.appetite) || {};
+    var inj = (cycle && cycle.injector) || {};
+    var spark = app.spark_live || {};
+    var drawn = app.spark || {};
+
+    set('ledger-tick', Number.isInteger(cycle.tick) ? 'tick ' + cycle.tick : 'unavailable');
+    set('ledger-chain', (cycle.chain_verified === true ? 'verified' : 'not verified') +
+      (Number.isInteger(cycle.chain_seq) ? ' · seq ' + cycle.chain_seq : '') +
+      (cycle.genesis ? ' · genesis ' + cycle.genesis : ''));
+    if (drawn.drawn === true) {
+      set('ledger-dice', 'bit ' + drawn.bit + ' · position ' + fmtInt(drawn.position) +
+        (drawn.table_sha256 ? ' · table ' + String(drawn.table_sha256).slice(0, 12) : ''));
+    } else {
+      set('ledger-dice', 'no verified dice table on this tick');
+    }
+    set('ledger-injector', (Number.isInteger(inj.seq) ? 'seq ' + inj.seq + ' · ' : '') +
+      'branch ' + fmtFixed(inj.branch_value, 8) +
+      ' · live step ' + fmtInt(inj.live_step));
+    set('ledger-runner', 'step ' + fmtInt(spark.step));
+    if (cycle.onyxx_sensors == null) {
+      set('ledger-sensors', 'off · no sensor summaries yet (sight and sound switches land with the sender)');
+    } else {
+      set('ledger-sensors', 'on · latest sensor summary recorded in the ledger');
+    }
+
+    var rho = spark.rho_estimate;
+    set('math-rho', 'Live rho estimate from the ledger: ' + fmtFixed(rho, 10) +
+      ' (rho(P) = 1 is the boundary).');
+    var bioAge = ageText(BIO_PACKET_PUBLISHED);
+    set('dim-12d', 'rms ' + fmtFixed(app.rms_12d, 4) + ' (live, from the ledger) · bio packet: 12 recorded numbers, pulse 100.5 BPM, recorded 2026-11-09' +
+      (bioAge ? ', ' + bioAge + ' old' : '') + '.');
+    set('dim-42d', 'rms ' + fmtFixed(app.rms_42d, 4) + ' (live, from the ledger).');
+    set('dim-54d', 'runner step ' + fmtInt(spark.step) + ' · rho estimate ' + fmtFixed(rho, 10) + '.');
+
+    var now = new Date().toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' });
+    set('ledger-checked', 'Ledger checked ' + now + ' Chicago time.');
+    set('ledger-status', 'Latest cycle from the public ledger' +
+      (Number.isInteger(cycle.tick) ? ' · tick ' + cycle.tick : '') + '.');
+  }
+
+  var lastGood = null;
+  function poll() {
+    fetch(LEDGER_URL, { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (text) {
+        var cycle = lastCycle(text);
+        if (!cycle) throw new Error('no cycle in ledger');
+        lastGood = cycle;
+        render(cycle);
+      })
+      .catch(function () {
+        if (lastGood) {
+          set('ledger-status', 'Ledger unreachable right now · showing the last good cycle.');
+        } else {
+          set('ledger-status', 'Ledger unreachable right now.');
+          set('ledger-tick', 'unavailable');
+          set('ledger-chain', 'unavailable');
+          set('ledger-dice', 'unavailable');
+          set('ledger-injector', 'unavailable');
+          set('ledger-runner', 'unavailable');
+          set('ledger-sensors', 'unavailable');
+          set('math-rho', 'Live rho estimate: unavailable (ledger unreachable).');
+          set('dim-12d', 'unavailable (ledger unreachable).');
+          set('dim-42d', 'unavailable (ledger unreachable).');
+          set('dim-54d', 'unavailable (ledger unreachable).');
+        }
+      });
+  }
+
+  poll();
+  setInterval(poll, POLL_MS);
+})();

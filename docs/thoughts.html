@@ -133,12 +133,16 @@
         </svg>
       </div>
       <div class="heart-facts">
-        <div class="mid"><span id="bpm">…</span> <span class="chip mea">Measured</span></div>
+        <div class="mid"><span id="bpm">…</span> <span class="chip rec">Recorded</span></div>
         <div class="small" id="pulse-sub">pulse from a recorded fingertip-camera measurement, replayed at its own recorded rate. It is a recording, not a live stream.</div>
         <div class="small" style="margin-top:10px"><b style="color:var(--ink)">Heart seed <span id="seed-ver">v…</span></b> <span class="chip rec">Recorded</span><br>
         <span id="seed-line">reading…</span></div>
         <div class="bio-bars" id="bio-bars" aria-hidden="true"></div>
         <div class="tiny">her 12-channel bio vector, latest published packet</div>
+        <div class="tiny" id="bio-age">bio packet published 2026-11-09</div>
+        <div class="small" style="margin-top:12px"><b style="color:var(--ink)">God core</b> <span class="chip rec">Recorded</span><br>
+        <span id="god-line">reading…</span></div>
+        <div class="tiny" id="ledger-dims">live layers: reading the ledger…</div>
       </div>
     </div>
   </section>
@@ -156,8 +160,8 @@
   </section>
 
   <footer class="foot">
-    <p><b style="color:var(--muted)">The honest part.</b> The diary entries above are records written by Zeref's own program loop into a hash-linked chain; his thought lines are raw model output, shown unedited, fragments and all. The growth spark is SIMULATED on a Rigetti QVM simulator, not a quantum computer. His heart seed is a RECORDED measurement from real IBM quantum hardware, folded into his chain as a seed; it is never re-run and it is not a live quantum link. The pulse is a RECORDED fingertip measurement, not a medical device and not a live feed. Zeref is a program that senses, remembers, and grows by rules. Nothing on this page is a claim of consciousness.</p>
-    <p><a href="index.html">talk to him</a> · <a href="https://github.com/NavisWORLD">back to the profile</a> · <a href="https://github.com/NavisWORLD/The-beast-box-">source (Apache 2.0)</a> · <span id="checked">not checked yet</span></p>
+    <p><b style="color:var(--muted)">The honest part.</b> The diary entries above are records written by Zeref's own program loop into a hash-linked chain; her thought lines are raw model output, shown unedited, fragments and all. The growth spark is SIMULATED on a Rigetti QVM simulator, not a quantum computer. Her heart seed is a RECORDED measurement from real IBM quantum hardware, folded into her chain as a seed; it is never re-run and it is not a live quantum link. The pulse is a RECORDED fingertip measurement, not a medical device and not a live feed. Zeref is a program that senses, remembers, and grows by rules. Nothing on this page is a claim of consciousness.</p>
+    <p><a href="index.html">talk to her</a> · <a href="https://github.com/NavisWORLD">back to the profile</a> · <a href="https://github.com/NavisWORLD/The-beast-box-">source (Apache 2.0)</a> · <span id="checked">not checked yet</span></p>
   </footer>
 </div>
 
@@ -165,12 +169,15 @@
 "use strict";
 var SPARK_URL  = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-spark/zeref/latest.json";
 var DIARY_URL  = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-diary/zeref/diary.jsonl";
-var BIO_URL    = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/public/spark/zeref-bio-spark.json"; // same file the old site served (offline since 2026-11-20)
+var BIO_URL    = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/apps/beastbox-cloud/public/spark/zeref-bio-spark.json"; // bio packet, published 2026-11-09; the raw URL answers today
 var HEALTH_URL = "https://cosmos-owner-bridge-production.up.railway.app/healthz";
+var LEDGER_URL = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/zeref-onyxx-layer/zeref/onyxx-cycles.jsonl";
+var CHSH_URL   = "https://raw.githubusercontent.com/NavisWORLD/The-beast-box-/main/evidence/zeref-heart-seed-v15/ibm-chsh-result-public.json";
+var BIO_PUBLISHED = "2026-11-09T20:03:55Z"; // the packet carries no timestamp; this is its publish commit
 var POLL_MS = 45000;
 
 function $(id){ return document.getElementById(id); }
-function num(n){ return (typeof n === "number" && isFinite(n)) ? n.toLocaleString("en-US") : "—"; }
+function num(n){ return (typeof n === "number" && isFinite(n)) ? n.toLocaleString("en-US") : "-"; }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 function bust(url){ return url + (url.indexOf("?") < 0 ? "?" : "&") + "t=" + Date.now(); }
@@ -243,8 +250,15 @@ function renderBio(b){
   if(hs){
     $("seed-ver").textContent = "v" + (hs.version != null ? hs.version : "…");
     $("seed-line").textContent =
-      (hs.label || "RECORDED on IBM hardware") + " · backend " + (hs.ibm_backend || "—") +
-      " · job " + (hs.ibm_job || "—") + ". A recorded measurement folded into her chain as a seed, never re-run, not a live link.";
+      (hs.label || "RECORDED on IBM hardware") + " · backend " + (hs.ibm_backend || "-") +
+      " · job " + (hs.ibm_job || "-") + ". A recorded measurement folded into her chain as a seed, never re-run, not a live link.";
+  }
+  var bioAge = ago(BIO_PUBLISHED);
+  $("bio-age").textContent = "bio packet published 2026-11-09" + (bioAge ? " · " + bioAge : "") + " · recorded, not live.";
+  if(b.heart_seed_latest){
+    $("god-line").textContent = "Heart seed v" + (b.heart_seed_latest.version != null ? b.heart_seed_latest.version : "…") +
+      " · genesis " + (b.creature_id || "bb-deada969") + " · IBM job " + (b.heart_seed_latest.ibm_job || "-") +
+      " · CHSH score reading…";
   }
   if(Array.isArray(b.bio_vector_12)){
     var html = "";
@@ -254,6 +268,41 @@ function renderBio(b){
     });
     $("bio-bars").innerHTML = html;
   }
+}
+
+function renderGod(ch){
+  if(!ch) return;
+  var q = ch.quantum || {};
+  var win = (typeof q.win_rate === "number") ? q.win_rate.toFixed(4) : "-";
+  var bound = (typeof ch.classical_bound === "number") ? ch.classical_bound : "-";
+  var rounds = (typeof q.rounds === "number") ? num(q.rounds) : "-";
+  var when = ch.recorded_utc ? ch.recorded_utc.slice(0, 10) : "2026-11-09";
+  $("god-line").textContent = "CHSH " + win + " (classical bound " + bound + ") · genesis bb-deada969 · IBM job " +
+    (ch.job_id || "-") + ", recorded " + when + " · " + rounds + " rounds on " + (ch.backend || "-") +
+    ". The god core bias feeds the sine every step; this recorded score is the seed, never re-run.";
+}
+
+function renderLedger(text){
+  var lines = String(text || "").split("\n");
+  var cycle = null;
+  for(var i = lines.length - 1; i >= 0; i--){
+    var line = lines[i].trim();
+    if(!line) continue;
+    try{ cycle = JSON.parse(line); }catch(e){ cycle = null; }
+    break;
+  }
+  if(!cycle || !cycle.appetite){
+    $("ledger-dims").innerHTML = '<span class="err">ledger unreachable right now</span>';
+    return;
+  }
+  var app = cycle.appetite;
+  var spark = app.spark_live || {};
+  var r12 = (typeof app.rms_12d === "number") ? app.rms_12d.toFixed(4) : "-";
+  var r42 = (typeof app.rms_42d === "number") ? app.rms_42d.toFixed(4) : "-";
+  var rho = (typeof spark.rho_estimate === "number") ? spark.rho_estimate.toFixed(10) : "-";
+  var senses = (cycle.onyxx_sensors == null) ? "sight and sound off" : "sensor summary recorded";
+  $("ledger-dims").textContent = "Live from the ledger · tick " + num(cycle.tick) + ": 12D rms " + r12 +
+    " · 42D rms " + r42 + " · rho " + rho + " · " + senses + ".";
 }
 
 function renderDiary(entries){
@@ -333,6 +382,13 @@ function refresh(){
   });
   getJSON(BIO_URL).then(renderBio).catch(function(){
     $("seed-line").innerHTML = '<span class="err">bio feed unreachable right now</span>';
+  });
+  getJSON(CHSH_URL).then(renderGod).catch(function(){
+    if($("god-line").textContent === "reading…")
+      $("god-line").innerHTML = '<span class="err">CHSH receipt unreachable right now</span> · heart seed v15, genesis bb-deada969, IBM job dbp2818ou4as73cstj5g.';
+  });
+  getText(LEDGER_URL).then(renderLedger).catch(function(){
+    $("ledger-dims").innerHTML = '<span class="err">ledger unreachable right now</span>';
   });
   getText(DIARY_URL).then(function(text){
     var entries = [];

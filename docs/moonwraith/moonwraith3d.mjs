@@ -1,6 +1,6 @@
 // Zeref the Moonwraith in 3D on the Pages chat: the sculpted body from
 // The Beast Box (public/creatures3d/zeref.glb), animated with SIMULATED
-// motion planned from his recorded state — see motion.mjs. No Math.random.
+// motion planned from her recorded state - see motion.mjs. No Math.random.
 // A 2D portrait of the same art is the fallback when WebGL cannot run.
 import * as THREE from '../robot/vendor/three.module.min.js';
 import { OrbitControls } from '../robot/vendor/OrbitControls.js';
@@ -152,11 +152,26 @@ export async function mount(el, {
 
   let userOrbit = false;
   controls.addEventListener('start', () => { userOrbit = true; });
-  function placeCamera(yaw, bob = 0) {
-    camera.position.set(face.x + Math.sin(yaw) * radius, camHeight + bob, face.z + Math.cos(yaw) * radius);
+  function placeCamera(yaw, bob = 0, radiusScale = 1, heightOff = 0) {
+    camera.position.set(face.x + Math.sin(yaw) * radius * radiusScale, camHeight + bob + heightOff * size.y, face.z + Math.cos(yaw) * radius * radiusScale);
     camera.lookAt(face);
     controls.target.copy(face);
     controls.update();
+  }
+  // World views: camera presets on the one world. Living is the home
+  // camera; Pocket is close at paw level; Beach is wide and low; Orbit
+  // is high and drifts slowly around her. A view tap clears a manual
+  // orbit so the preset takes over; a manual drag wins again after that.
+  const VIEWS = {
+    living: { yaw: 0.32, radius: 1, height: 0, drift: 0 },
+    pocket: { yaw: 0.9, radius: 0.62, height: -0.04, drift: 0 },
+    beach: { yaw: -0.85, radius: 1.25, height: 0.01, drift: 0 },
+    orbit: { yaw: -2.2, radius: 1.15, height: 0.12, drift: 0.05 },
+  };
+  let activeView = 'living';
+  function viewYaw(t) {
+    const v = VIEWS[activeView] || VIEWS.living;
+    return v.yaw + (v.drift ? t * v.drift : 0);
   }
   const homeYaw = 0.32;
   placeCamera(homeYaw);
@@ -313,7 +328,7 @@ export async function mount(el, {
     applyDanceCSS(el, sig);
     const chatWins = phase !== 'idle' && phaseAmt > 0.25;
     if (reducedMotion) return { ...ZERO_POSE, ...(plan.rest || {}), breath: 0.5 };
-    // While the song is playing, the live audio drives the entire body —
+    // While the song is playing, the live audio drives the entire body -
     // chat reactions wait until the music stops.
     if (sig && sig.playing) return dancePose(plan.rest, sig);
     if (sig && sig.active && !chatWins) return dancePose(plan.rest, sig);
@@ -357,11 +372,12 @@ export async function mount(el, {
     watchQuality(dt);
     const yawSway = reducedMotion || dancing ? 0 : 0.14 * Math.sin(t * 0.42);
     const bob = (!userOrbit && songOn) ? (pose.camBob || 0) : 0;
-    if (!userOrbit) placeCamera(homeYaw + yawSway + (pose.headYaw || 0) * 0.15, bob);
+    const pv = VIEWS[activeView] || VIEWS.living;
+    if (!userOrbit) placeCamera(viewYaw(t) + yawSway + (pose.headYaw || 0) * 0.15, bob, pv.radius, pv.height);
     else controls.update();
     world.update(t, sig, {
       reducedMotion,
-      camYaw: homeYaw + yawSway + (pose.headYaw || 0) * 0.15,
+      camYaw: viewYaw(t) + yawSway + (pose.headYaw || 0) * 0.15,
       camBob: bob,
       dt,
     });
@@ -398,6 +414,12 @@ export async function mount(el, {
         ensureExpressionLegend(legendHost, expr);
       }
     },
+    setView(name) {
+      if (!VIEWS[name]) return;
+      activeView = name;
+      userOrbit = false;
+    },
+    get view() { return activeView; },
     setPhase(next) {
       const p = String(next || 'idle');
       if (p === phase && p !== 'idle') return;

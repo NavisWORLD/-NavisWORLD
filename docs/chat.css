@@ -159,3 +159,28 @@ textarea:focus{outline:none;border-color:var(--cy)}
 .senses-toggle[aria-pressed="true"]{background:#86efac;color:#0b1020}
 #senses-preview{display:block;margin:8px 0;border-radius:12px;border:1px solid rgba(167,139,250,.5);max-width:100%;height:auto}
 .senses-readout{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+/* Reflect-everything sections: ledger strip, math card, layers, law, views, settings. */
+.ledger,.math,.dims,.law,.settings{margin:12px 2px 0;padding:12px 14px;background:rgba(15,23,42,.7);border:1px solid rgba(167,139,250,.35);border-radius:16px}
+.ledger h2,.math h2,.dims h2,.law h2,.settings h2{margin:0 0 6px;font-size:17px}
+.ledger-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 14px;margin:8px 0}
+.ledger-grid div{min-width:0}
+.ledger-grid dt{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
+.ledger-grid dd{margin:2px 0 0;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--cy);overflow-wrap:anywhere}
+.formula{font:20px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#f0abfc;text-align:center;margin:10px 0;overflow-wrap:anywhere}
+.dims-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.dims-grid article{min-width:0;padding:10px 12px;border:1px solid rgba(167,139,250,.3);border-radius:12px;background:rgba(12,8,28,.5)}
+.dims-grid h3{margin:0 0 4px;font-size:14px;color:#c4b5fd}
+.dims-grid p{margin:4px 0;font-size:14px;overflow-wrap:anywhere}
+.law ul{margin:6px 0 0;padding-left:20px}
+.law li{margin:3px 0}
+.views{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 4px 0}
+.views-label{font-size:13px;color:var(--dim)}
+.views button{font:inherit;font-size:13px;font-weight:600;color:var(--txt);background:rgba(15,23,42,.7);border:1px solid rgba(167,139,250,.5);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.views button[aria-pressed="true"]{background:#a78bfa;color:#0b1020;border-color:#a78bfa}
+.views-note{margin:6px 4px 0;text-align:center}
+.settings-group{margin-top:12px;padding-top:10px;border-top:1px solid rgba(167,139,250,.2)}
+.settings-group h3{margin:0 0 4px;font-size:14px;color:#c4b5fd}
+.settings-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.settings-row .link{color:var(--cy);font-size:14px}
+html.reduced-motion *{animation:none!important;transition:none!important}
+

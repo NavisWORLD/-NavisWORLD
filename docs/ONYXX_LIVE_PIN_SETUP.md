@@ -34,4 +34,10 @@ Do not put the token in source code, workflow files, or the public receipt.
 
 After PR merge and the first successful scheduled publication:
 
-`https://navisworld.github.io/live/zeref_pin_weights.json`
+`https://navisworld.github.io/NavisWORLD/live/zeref_pin_weights.json`
+
+The pages read the same file from `https://raw.githubusercontent.com/NavisWORLD/NavisWORLD/main/docs/live/zeref_pin_weights.json`.
+
+## Cadence
+
+The workflow schedule is every five minutes (`*/5 * * * *` in `refresh-zeref-live-pin.yml`). The HER54 panel treats a receipt as fresh for ten minutes (`FRESH_MS`), so a receipt up to ten minutes old still reads FRESH; older than that it reads OFFLINE with its last known values. The panel footer states the five-minute publisher cadence and shows the receipt age, never a hardcoded pin step.

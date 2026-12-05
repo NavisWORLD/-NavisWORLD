@@ -18,6 +18,33 @@ ensureWorldBackdrop(el, 'zeref');
 let started = false;
 let view = null;
 
+// World views: four cameras on the one world (one-universe doctrine).
+// The buttons only pick a camera; they never mount the 3D body, so the
+// tap-to-wake crash fix still owns mounting. When the 3D body is not on
+// screen yet, the choice is remembered and applied when it mounts.
+const VIEW_NOTES = {
+  living: 'Living view: her home camera.',
+  pocket: 'Pocket view: close, at paw level.',
+  beach: 'Beach view: wide, low, the whole island.',
+  orbit: 'Orbit view: high, slowly circling.',
+};
+let activeView = 'living';
+let pendingView = null;
+function applyView(name) {
+  const next = VIEW_NOTES[name] ? name : 'living';
+  activeView = next;
+  for (const b of document.querySelectorAll('[data-world-view]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.worldView === next));
+  }
+  const note = document.getElementById('view-status');
+  if (note) note.textContent = VIEW_NOTES[next] + ' One world, four cameras; the views switch the camera, never the world.';
+  if (view && typeof view.setView === 'function') view.setView(next);
+  else pendingView = next;
+}
+for (const b of document.querySelectorAll('[data-world-view]')) {
+  b.addEventListener('click', () => applyView(b.dataset.worldView));
+}
+
 // Crash fix (2026-12-04): on iOS the 3D scene must NOT mount on its own.
 // canRun3D() cannot see a low-memory iPhone because Safari does not expose
 // navigator.deviceMemory, so every iPhone passed the gate and the scene
@@ -85,7 +112,7 @@ async function start() {
   started = true;
   const c = canRun3D();
   if (!c.ok) {
-    st.textContent = withWorldCaption('2D portrait (' + c.why + ') · his canonical Moonwraith art');
+    st.textContent = withWorldCaption('2D portrait (' + c.why + ') · her canonical Moonwraith art');
     try {
       const { loadLive } = await import('./motion.mjs');
       const { live } = await loadLive();
@@ -95,15 +122,18 @@ async function start() {
     } catch { /* leave the portrait untinted if the live card cannot be read */ }
     return;
   }
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let storedCalm = false;
+  try { storedCalm = localStorage.getItem('zeref-calm-motion') === '1'; } catch { storedCalm = false; }
+  const reduced = storedCalm || matchMedia('(prefers-reduced-motion: reduce)').matches;
   try {
     const { mount } = await import('./moonwraith3d.mjs');
     view = await mount(el, { onStatus: setStatus, reducedMotion: reduced });
+    if (pendingView && typeof view.setView === 'function') { const pv = pendingView; pendingView = null; view.setView(pv); }
     el.querySelector('.portrait')?.remove();
     el.querySelector('.mw-world')?.setAttribute('hidden', '');
     if (reduced) st.textContent = withWorldCaption((view.plan && view.plan.caption ? view.plan.caption + ' · ' : '') + 'still pose (reduced motion is on)');
   } catch (err) {
-    st.textContent = withWorldCaption('2D portrait (3D could not start) · his canonical Moonwraith art');
+    st.textContent = withWorldCaption('2D portrait (3D could not start) · her canonical Moonwraith art');
     try {
       const { loadLive } = await import('./motion.mjs');
       const { live } = await loadLive();
