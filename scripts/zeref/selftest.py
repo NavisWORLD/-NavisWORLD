@@ -285,6 +285,19 @@ check("onnx-community/Qwen3-0.6B-ONNX" in models_js and "onnx-community/Qwen2.5-
 check("transformers@3.7.3" in worker_js and "graphOptimizationLevel" in worker_js and "session_options" in worker_js and "sleep(TEARDOWN_MS)" in models_js and "terminate()" in models_js, "worker loads lean: fresh worker per attempt, teardown pause, optimizer off, unload terminates")
 check("Math.random(" not in models_js and "Math.random(" not in worker_js and "innerHTML" not in models_js and "fetch(" not in models_js, "shelf adds no randomness, no HTML injection, no fetch of its own")
 check("__zerefLocalModel" in js and "zeref-mouth-changed" in js and "talkGuest" in js and "mouth-line" in html and "mouth-switch" in html, "guest voice answers only as the chosen mouth, labeled as itself")
+her54_js = (docs / "onyxx-her54.js").read_text(encoding="utf-8")
+check("loadRecord" in models_js and "turnSeed" in models_js and "buildGuestInjection" in models_js and "hashBias" in models_js
+      and "Latest recorded draw" in models_js and "Spark gain" in models_js and "bias number" in models_js
+      and "__zerefLiveLedger" in models_js and "__zerefLiveReceipt" in models_js and "__zerefLiveCard" in models_js
+      and "quantum record is unavailable" in models_js,
+      "guest prompt carries her live quantum, math, signals, and message-hash bias, all from live page sources")
+check("__zerefLiveLedger" in ledger_js and "diceBit" in ledger_js and "diceTableSha" in ledger_js and "condition54Max" in ledger_js,
+      "ledger publishes its live snapshot for the guest prompt")
+check("__zerefLiveReceipt" in her54_js and "__zerefLiveCard" in her54_js,
+      "receipt and live card publish their live math for the guest prompt")
+check("carries no quantum-record dice receipt" not in js and "carries no quantum-record dice receipt" not in html
+      and "did carry her live quantum record" in js and "do carry her live quantum record" in html,
+      "guest footer no longer denies the quantum record it now carries")
 check(not re.search(r"(token|secret|api[_-]?key|bearer|password)\w*['\"]?\s*[:=]", js.replace("maxNewTokens", "replyBudget"), re.I) and "Authorization" not in js, "no secrets in the client")
 check("talk-to-zeref.yml" in html, "Pages chat keeps the issue fallback")
 # Cory's song on the Pages chat: tap to play, no autoplay, same-origin MP3, credited.
