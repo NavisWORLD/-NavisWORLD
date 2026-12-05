@@ -259,6 +259,7 @@ check("Content-Security-Policy" in html and "script-src 'self' 'wasm-unsafe-eval
 # Fresh UI: five tabs, one panel showing; the message box, brain card,
 # creature, math card, shelf and settings each live in exactly one panel.
 check('role="tablist"' in html and all(x in html for x in ("tab-talk", "tab-zeref", "tab-math", "tab-models", "tab-settings", "panel-talk", "panel-zeref", "panel-math", "panel-models", "panel-settings")), "five tabs, five panels")
+check("zeref-active-tab" not in js, "tabs write nothing to localStorage (the browser test fails the page on any stored key)")
 check(html.index('id="msg"') > html.index('id="panel-talk"') and html.index('id="msg"') < html.index('id="panel-zeref"'), "message box lives in the Talk tab")
 check(html.index('id="moonwraith"') > html.index('id="panel-zeref"') and html.index('id="moonwraith"') < html.index('id="panel-math"'), "creature stage lives in the Zeref tab")
 check(html.index('id="math"') > html.index('id="panel-math"') and html.index('id="math"') < html.index('id="panel-models"'), "math card lives in the Math tab")

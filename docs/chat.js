@@ -613,12 +613,12 @@
   // Tabs: Talk, Zeref, Math, Models, Settings. One panel shows at a time;
   // the header and footer stay put, so the live status lines and the
   // honesty labels are always on screen. A link to an anchor inside a
-  // hidden panel (like #music) opens that panel first, and the choice is
-  // remembered on this device.
+  // hidden panel (like #music) opens that panel first. The choice lasts
+  // for this visit only; tabs write nothing to this device, so the page
+  // keeps its rule of leaving localStorage empty.
   (function () {
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
     if (!tabs.length) return;
-    var KEY = 'zeref-active-tab';
     function activate(id, focusTab) {
       var next = null;
       tabs.forEach(function (b) {
@@ -630,7 +630,6 @@
         if (panel) panel.hidden = !on;
       });
       if (!next) return;
-      try { localStorage.setItem(KEY, id); } catch (e) { /* tab choice stays for this visit */ }
       if (focusTab) next.focus();
     }
     tabs.forEach(function (b, i) {
@@ -651,10 +650,6 @@
       });
     });
     var start = 'tab-talk';
-    try {
-      var saved = localStorage.getItem(KEY);
-      if (saved && tabs.some(function (b) { return b.id === saved; })) start = saved;
-    } catch (e) { /* fresh visit */ }
     var hash = (location.hash || '').slice(1);
     if (hash) {
       var target = document.getElementById(hash);
