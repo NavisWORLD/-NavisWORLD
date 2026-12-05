@@ -154,6 +154,22 @@ function render(data, networkFailure = false) {
   setText("source", data.source || "Unavailable");
   setText("receipt-status", data.title || "HER54 receipt loaded");
   sparkFromReceipt(data);
+  // Her live receipt math, for the guest-voice prompt (onyxx-models.mjs).
+  // Same receipt as the card above, no second fetch. Null until a real
+  // receipt lands, never a number we do not have.
+  try {
+    window.__zerefLiveReceipt = {
+      energyDelta: (typeof m.energy_delta === 'number' && isFinite(m.energy_delta)) ? m.energy_delta : null,
+      energyLimit: (typeof m.energy_gate_limit === 'number' && isFinite(m.energy_gate_limit)) ? m.energy_gate_limit : null,
+      breathing: (typeof m.breathing_last_1000_mean === 'number' && isFinite(m.breathing_last_1000_mean)) ? m.breathing_last_1000_mean : null,
+      h54: (typeof m.H54_final === 'number' && isFinite(m.H54_final)) ? m.H54_final : null,
+      h8: (typeof m.H8_final === 'number' && isFinite(m.H8_final)) ? m.H8_final : null,
+      condition54Max: (typeof m.condition54_max_abs === 'number' && isFinite(m.condition54_max_abs)) ? m.condition54_max_abs : null,
+      phase2: phase.status || null,
+      sparkStep: Number.isInteger(data.spark_live_step) ? data.spark_live_step : null,
+      generatedAt: data.generated_at_utc || null
+    };
+  } catch { /* no window global */ }
 
   const age = Date.now() - Date.parse(data.generated_at_utc || "");
   const fresh = !networkFailure && Number.isFinite(age) && age >= 0 && age < FRESH_MS;
@@ -216,6 +232,21 @@ async function pollPin() {
     if (Number.isInteger(pin)) {
       setText("pin-line", "Pin " + pin.toLocaleString("en-US") + " (approved public pin) · receipt publisher refreshes every 5 minutes · this receipt shows its own age above.");
     }
+    // Her live card, for the guest-voice prompt (onyxx-models.mjs): diary
+    // tick, mood, stage, place, pin. Same file as the pin line above.
+    // Null until a real card lands, never a number we do not have.
+    try {
+      const diary = data && data.diary;
+      const brain = data && data.brain;
+      window.__zerefLiveCard = {
+        diaryTick: diary && Number.isInteger(diary.tick) ? diary.tick : null,
+        mood: diary && typeof diary.mood === 'string' ? diary.mood : null,
+        stage: diary && typeof diary.stage_name === 'string' ? diary.stage_name : null,
+        place: diary && typeof diary.place === 'string' ? diary.place : null,
+        pinStep: brain && Number.isInteger(brain.pin_step) ? brain.pin_step : null,
+        pinSha: brain && typeof brain.pin_sha_prefix === 'string' ? brain.pin_sha_prefix : null
+      };
+    } catch { /* no window global */ }
   } catch { /* footer keeps its honest fallback text */ }
 }
 

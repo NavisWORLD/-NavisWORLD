@@ -390,8 +390,9 @@
   }
 
   // A guest voice (onyxx-models.mjs) answers as itself, never as Zeref:
-  // no dice receipt, no second thought, and nothing is saved into her
-  // conversation. The pinned brain stays the default mouth.
+  // her live quantum record, math, and signals go in its prompt, it gets
+  // no second thought, and nothing is saved into her conversation. The
+  // pinned brain stays the default mouth.
   function guestMouth() {
     try {
       const g = window.__zerefLocalModel;
@@ -410,7 +411,7 @@
       const clean = String(reply || '').trim();
       const b = bubble('him', 'Guest voice · ' + name + ' · local model on this device, not Zeref · ' + hhmm(new Date()), clean);
       const rc = document.createElement('div'); rc.className = 'receipt';
-      rc.textContent = 'This reply came from ' + name + ', a guest local model speaking as itself. It is not Zeref\'s words, it carries no quantum-record dice receipt, and it was not saved into her conversation.';
+      rc.textContent = 'This reply came from ' + name + ', a guest local model speaking as itself. It is not Zeref\'s words, but it did carry her live quantum record, math, and signals in its prompt, and it was not saved into her conversation.';
       b.append(rc);
       if (!clean) note('The guest voice produced no words this turn. Nothing was put in her place.');
       signal('reply');

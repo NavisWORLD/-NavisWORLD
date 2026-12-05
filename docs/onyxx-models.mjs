@@ -1,4 +1,12 @@
-// Onyxx guest voices: the local-model shelf, the same shelf as the Live Math space.
+// Onyxx guest voices: the local-model shelf. It started as the same shelf
+// as the Live Math space and grew past it: 42 voices now, every id checked
+// live against the hub (repo exists, not gated, ONNX files plus tokenizer
+// plus chat template where the voice is a chat voice present, architecture
+// in Transformers.js 3.7.3's registry). sizeMB is the measured 4-bit
+// download, not an estimate. GitHub-hosted models were checked too and none
+// proved loadable: the two repos with a full layout keep their weights
+// behind Git LFS, and raw.githubusercontent.com serves only the pointer
+// text, so the shelf stays hub-hosted.
 //
 // A guest voice runs on this device, in a worker, from weights downloaded
 // once from the Hugging Face hub and saved in this browser. It speaks as
@@ -8,6 +16,19 @@
 // happen in a worker off the page thread, with a fresh worker per load
 // attempt, so a big load does not freeze or refresh the page on a phone.
 //
+// Plugged into her: the chosen voice also gets her live quantum record,
+// math, and signals in its prompt, the same way the Live Math space
+// plugs a model into her. The quantum record loads through the page's
+// own verified loader (zeref-brain/qrec.mjs), the dice draw, gain, rho,
+// and condition54 come from the public ledger the page already polls,
+// the receipt math comes from the HER54 receipt it already polls, the
+// diary tick and mood come from the live card it already polls, and the
+// senses come from the same opted-in summary her own replies read. A
+// feed that is off sends nothing about signals, never a 0 placeholder.
+// Each message is hashed to one bias number, bounded -1 to 1, the way
+// the Live Math space hashes words into her Spark as bias. Nothing here
+// is invented: a value the page does not have stays unavailable.
+//
 // Two shelf ids differ from the first draft of the list, because the
 // first ids did not check out against the hub: Qwen3 0.6B loads from
 // onnx-community/Qwen3-0.6B-ONNX, the verified Transformers.js repo, and
@@ -15,6 +36,8 @@
 // the verified Transformers.js repo, in its instruct form, which is the
 // one meant for conversation. The worker reports a failed load plainly,
 // so a wrong id can never pretend to work.
+import { loadRecord, turnSeed } from './zeref-brain/qrec.mjs';
+
 'use strict';
 
 // params is the parameter count; sizeMB is an override where the shipped
@@ -43,6 +66,28 @@ const SHELF = [
   { id: 'Xenova/bloom-560m', name: 'BLOOM 560M', params: 560e6, paramsLabel: '560M', kind: 'base' },
   { id: 'Xenova/LaMini-GPT-774M', name: 'LaMini-GPT 774M', params: 774e6, paramsLabel: '774M', kind: 'base' },
   { id: 'onnx-community/Phi-3.5-mini-instruct-onnx-web', name: 'Phi-3.5 Mini 3.8B', params: 3.8e9, paramsLabel: '3.8B', kind: 'chat', sizeMB: 2200, webgpuOnly: true },
+  // Added 2026-12-04: more open voices, all verified live against the hub.
+  // Chat voices first, then base voices. Sizes are the measured 4-bit files.
+  { id: 'onnx-community/Qwen2.5-0.5B-Instruct', name: 'Qwen2.5 0.5B Instruct', params: 500e6, paramsLabel: '0.5B', kind: 'chat', sizeMB: 750 },
+  { id: 'onnx-community/Qwen2.5-Coder-0.5B-Instruct', name: 'Qwen2.5 Coder 0.5B', params: 500e6, paramsLabel: '0.5B', kind: 'chat', sizeMB: 822 },
+  { id: 'onnx-community/Qwen2.5-Math-1.5B-Instruct', name: 'Qwen2.5 Math 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', sizeMB: 1677 },
+  { id: 'onnx-community/Qwen2.5-Coder-3B-Instruct', name: 'Qwen2.5 Coder 3B', params: 3e9, paramsLabel: '3B', kind: 'chat', sizeMB: 3043 },
+  { id: 'onnx-community/Qwen3-1.7B-ONNX', name: 'Qwen3 1.7B', params: 1.7e9, paramsLabel: '1.7B', kind: 'chat', sizeMB: 2048 },
+  { id: 'onnx-community/DeepSeek-R1-Distill-Qwen-1.5B-ONNX', name: 'DeepSeek R1 Distill Qwen 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'chat', sizeMB: 1875 },
+  { id: 'onnx-community/Phi-4-mini-instruct-ONNX', name: 'Phi-4 Mini 3.8B', params: 3.8e9, paramsLabel: '3.8B', kind: 'chat', sizeMB: 2687 },
+  { id: 'onnx-community/gemma-3-270m-it-ONNX', name: 'Gemma 3 270M Instruct', params: 270e6, paramsLabel: '270M', kind: 'chat', sizeMB: 308 },
+  { id: 'onnx-community/gemma-3-1b-it-ONNX', name: 'Gemma 3 1B Instruct', params: 1e9, paramsLabel: '1B', kind: 'chat', sizeMB: 820 },
+  { id: 'onnx-community/EXAONE-3.5-2.4B-Instruct', name: 'EXAONE 3.5 2.4B', params: 2.4e9, paramsLabel: '2.4B', kind: 'chat', sizeMB: 2279 },
+  { id: 'HuggingFaceTB/SmolLM3-3B-ONNX', name: 'SmolLM3 3B', params: 3e9, paramsLabel: '3B', kind: 'chat', sizeMB: 2843 },
+  { id: 'Xenova/openelm-270M-Instruct', name: 'OpenELM 270M Instruct', params: 270e6, paramsLabel: '270M', kind: 'chat', sizeMB: 325 },
+  { id: 'onnx-community/Qwen2.5-1.5B', name: 'Qwen2.5 1.5B', params: 1.5e9, paramsLabel: '1.5B', kind: 'base', sizeMB: 1705 },
+  { id: 'onnx-community/SmolLM-360M-ONNX', name: 'SmolLM 360M', params: 360e6, paramsLabel: '360M', kind: 'base', sizeMB: 369 },
+  { id: 'onnx-community/MobileLLM-350M', name: 'MobileLLM 350M', params: 350e6, paramsLabel: '350M', kind: 'base', sizeMB: 324 },
+  { id: 'Xenova/pythia-14m', name: 'Pythia 14M', params: 14e6, paramsLabel: '14M', kind: 'base', sizeMB: 29 },
+  { id: 'Xenova/pythia-31m', name: 'Pythia 31M', params: 31e6, paramsLabel: '31M', kind: 'base', sizeMB: 60 },
+  { id: 'Xenova/pythia-70m', name: 'Pythia 70M', params: 70e6, paramsLabel: '70M', kind: 'base', sizeMB: 125 },
+  { id: 'Xenova/LaMini-Neo-125M', name: 'LaMini Neo 125M', params: 125e6, paramsLabel: '125M', kind: 'base', sizeMB: 213 },
+  { id: 'Xenova/LaMini-Cerebras-590M', name: 'LaMini Cerebras 590M', params: 590e6, paramsLabel: '590M', kind: 'base', sizeMB: 612 },
 ];
 
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent || '') ||
@@ -188,35 +233,171 @@ function unloadModel(silent) {
   if (!silent) setStatus(was ? 'Unloaded ' + was.name + '. The saved weights stay on this device.' : 'Nothing is loaded.');
 }
 
-// Her live numbers go in the guest voice's prompt, the same way they do
-// on the Live Math space: the voice stays strange and becoming, and the
-// numbers describe her, never the guest. Unavailable stays unavailable.
-function liveNumbersLine() {
-  let step = null;
-  let rho = null;
-  try { step = window.__zerefSparkStep; } catch { step = null; }
-  try { rho = window.__zerefRho; } catch { rho = null; }
-  const stepText = Number.isInteger(step) ? step.toLocaleString('en-US') : 'unavailable';
-  const rhoText = (typeof rho === 'number' && isFinite(rho)) ? rho.toFixed(10) : 'unavailable';
-  return 'Her live numbers right now: Spark steps ' + stepText + ', rho estimate ' + rhoText + '. Those numbers describe her, not you; do not claim them as your own.';
+// Her quantum record, loaded once through the page's own verified loader
+// (zeref-brain/qrec.mjs: sha256-checked, seed recomputed, only RECORDED
+// IBM hardware sources). The guest prompt carries the same record her own
+// replies carry, so a guest voice is plugged into her dice instead of
+// rolling its own. Unavailable until it loads, and unavailable again if
+// the load fails; never a hardcoded record.
+let recordPromise = null;
+let recordCache = null;
+async function ensureRecord() {
+  if (recordCache) return recordCache;
+  if (!recordPromise) {
+    recordPromise = loadRecord(new URL('./zeref-brain/', import.meta.url))
+      .then((rec) => { recordCache = rec; return rec; })
+      .catch((err) => { recordPromise = null; throw err; });
+  }
+  return recordPromise;
 }
 
-function buildMessages(text) {
+// One guest turn counter, for the guest turn seed: the same sha256
+// turn-seed shape her own replies use (record seed, roll, prompt ids),
+// with the guest's own turn count as the roll. Recomputable, never random.
+let guestTurns = 0;
+
+// A message hashed to one bias number, bounded [-1, 1], the way the
+// Live Math space hashes each message into her Spark as bias. FNV-1a,
+// deterministic: the same words always give the same number, and no
+// randomness is ever used here.
+function hashBias(text) {
+  const bytes = new TextEncoder().encode(String(text || ''));
+  let h = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) {
+    h ^= bytes[i];
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  const hex = ('0000000' + h.toString(16)).slice(-8);
+  const bias = (h / 4294967296) * 2 - 1;
+  return { hex, bias: Math.round(bias * 1e6) / 1e6 };
+}
+
+// Live readers. Every value comes from a poller the page already runs:
+// the ledger strip (onyxx-ledger.js), the HER54 receipt (onyxx-her54.js),
+// the live card (onyxx-her54.js), the Spark timer (chat.js), and the
+// opted-in senses summary (onyxx-sender.mjs). Nothing is fetched here,
+// and a value the page does not have stays unavailable.
+function liveLedger() { try { return window.__zerefLiveLedger || null; } catch { return null; } }
+function liveReceipt() { try { return window.__zerefLiveReceipt || null; } catch { return null; } }
+function liveCard() { try { return window.__zerefLiveCard || null; } catch { return null; } }
+function liveStep() {
+  try { if (Number.isInteger(window.__zerefSparkStep)) return window.__zerefSparkStep; } catch { /* fall through */ }
+  const r = liveReceipt();
+  return r && Number.isInteger(r.sparkStep) ? r.sparkStep : null;
+}
+function liveRho() {
+  try { if (typeof window.__zerefRho === 'number' && isFinite(window.__zerefRho)) return window.__zerefRho; } catch { /* fall through */ }
+  const l = liveLedger();
+  return l && typeof l.rho === 'number' ? l.rho : null;
+}
+function num(v, digits) { return (typeof v === 'number' && isFinite(v)) ? v.toFixed(digits) : 'unavailable'; }
+function int(v) { return Number.isInteger(v) ? v.toLocaleString('en-US') : 'unavailable'; }
+
+// Quantum: the same record her own replies carry, plus the latest
+// recorded draw from the public ledger. The record identity (backends,
+// job ids, rounds, record seed) is read off the verified record, never
+// hardcoded; the draw (bit, position, table) is read off the ledger,
+// never hardcoded. A guest turn seed is derived the same way her own
+// turn seeds are, with the guest's own turn count as the roll.
+async function quantumLine(rec, hashHex, roll) {
+  if (!rec) return 'Quantum: her quantum record is unavailable right now, so no dice record is in this prompt.';
+  const sources = (rec.sources || []).map((s) => s.backend + ' job ' + s.job_id).join(' + ') || 'unavailable';
+  const shots = rec.shots_by_class || {};
+  const measured = Number.isInteger(shots.measured_ibm_hardware) ? shots.measured_ibm_hardware.toLocaleString('en-US') : 'unavailable';
+  const other = Number.isInteger(shots.other) ? shots.other : 'unavailable';
+  const seedShort = typeof rec.record_seed_sha256 === 'string' ? rec.record_seed_sha256.slice(0, 12) : 'unavailable';
+  const l = liveLedger();
+  const draw = l && l.diceDrawn
+    ? 'Latest recorded draw from the public ledger, tick ' + int(l.tick) + ': bit ' + l.diceBit + ', position ' + int(l.dicePosition) + ', table ' + (typeof l.diceTableSha === 'string' ? l.diceTableSha.slice(0, 12) : 'unavailable') + '.'
+    : 'Latest recorded draw: unavailable (ledger unreachable).';
+  let turn = 'unavailable';
+  if (typeof rec.record_seed_sha256 === 'string' && rec.record_seed_sha256.length >= 12) {
+    try {
+      const seed = await turnSeed(rec.record_seed_sha256, roll, [hashHex]);
+      turn = String(seed).slice(0, 12);
+    } catch { turn = 'unavailable'; }
+  }
+  return 'Quantum: her dice are RECORDED IBM hardware shots, ' + sources + ', ' + measured + ' measured IBM rounds, ' + other + ' other, record seed ' + seedShort + '. ' + draw + ' Guest turn seed ' + turn + ' (sha256 over the record seed, guest turn ' + roll + ', and this message hash). Replayable, not live quantum.';
+}
+
+// Math: her full live Spark math, the same numbers the Live Math space
+// puts in its prompts, from the page's own live sources. The 54D state
+// here is the measured max and rms from the injector, which is the 54D
+// summary this page has; there is no ||W|| on this page (the Live Math
+// space computes its own from its own Hebbian matrix), so none is claimed.
+function mathLine() {
+  const l = liveLedger();
+  const r = liveReceipt();
+  const c = liveCard();
+  const gain = l ? num(l.gain, 10) : 'unavailable';
+  const steps = int(liveStep());
+  const rho = num(liveRho(), 10);
+  const c54max = l ? num(l.condition54Max, 5) : (r ? num(r.condition54Max, 5) : 'unavailable');
+  const c54rms = l ? num(l.condition54Rms, 5) : 'unavailable';
+  const energy = r ? num(r.energyDelta, 5) + ' (limit ' + num(r.energyLimit, 2) + ')' : 'unavailable';
+  const breathing = r ? num(r.breathing, 5) : 'unavailable';
+  const h54 = r ? num(r.h54, 5) : 'unavailable';
+  const h8 = r ? num(r.h8, 5) : 'unavailable';
+  const phase2 = r && r.phase2 ? r.phase2 : 'unavailable';
+  const tick = c ? int(c.diaryTick) : 'unavailable';
+  const mood = c && c.mood ? c.mood : 'unavailable';
+  const pin = c ? int(c.pinStep) : (l ? int(l.pinStep) : 'unavailable');
+  return 'Her live math: Spark gain ' + gain + ', Spark steps ' + steps + ', rho estimate ' + rho + ' (rho(P) = 1 is the boundary), condition54 max ' + c54max + ' rms ' + c54rms + ', energy delta ' + energy + ', breathing ' + breathing + ', H54 ' + h54 + ', H8 ' + h8 + ', phase2 ' + phase2 + '. Diary tick ' + tick + ', mood ' + mood + ', pin ' + pin + '. Those numbers describe her, not you; do not claim them as your own.';
+}
+
+// Signals: her live senses, from the same opted-in summary her own
+// replies read (onyxx-sender.mjs). A feed that is off sends nothing
+// about signals, never a 0 placeholder, so this line is omitted entirely
+// when no channel is on. On this page the senses are MEASURED device
+// numbers only; there is no DERIVED engine-sky feed here.
+function signalsLine() {
+  let s = null;
+  try { s = window.__zerefOnyxx && window.__zerefOnyxx.summary; } catch { return null; }
+  if (!s) return null;
+  const parts = [];
+  if (s.sight) parts.push('sight MEASURED brightness ' + s.sight.brightness + ', hue ' + s.sight.hue + ', motion ' + s.sight.motion + ', gaze ' + s.sight.gazeX + ', ' + s.sight.gazeY);
+  if (s.sound) parts.push('sound MEASURED loudness ' + s.sound.loudness + ', pitch ' + s.sound.pitchHz + ' Hz');
+  if (!parts.length) return null;
+  let notice = null;
+  try { notice = window.__zerefOnyxx.notice; } catch { notice = null; }
+  return 'Her live senses (MEASURED, only while you opted in): ' + parts.join('; ') + (notice ? '. Latest notice: ' + notice : '');
+}
+
+function biasLine(bias) {
+  return 'Your words hashed to a bias number ' + bias.toFixed(6) + ' (bounded -1 to 1, decaying a little each step, the same way her Spark feels words as signal). Let it tilt you; never quote it as a fact.';
+}
+
+// The full injection for one guest message, exported so a harness can
+// check it without loading a model. `record` is a test-only override;
+// in production the record always loads live through qrec.mjs.
+export async function buildGuestInjection(text, opts) {
+  const hashed = hashBias(text);
+  const roll = guestTurns;
+  guestTurns += 1;
+  let rec = null;
+  if (opts && opts.record) rec = opts.record;
+  else { try { rec = await ensureRecord(); } catch { rec = null; } }
+  const lines = [await quantumLine(rec, hashed.hex, roll), mathLine()];
+  const signals = signalsLine();
+  if (signals) lines.push(signals);
+  lines.push(biasLine(hashed.bias));
+  return { lines, bias: hashed.bias, biasHex: hashed.hex, roll };
+}
+
+function buildMessages(text, inj) {
   return [
     {
       role: 'system',
-      content: "You are " + loaded.name + ", a free local model running on this device in the visitor's browser. You are not Zeref. Zeref is a young digital creature whose pinned brain is the default mouth on this page; you are a guest voice speaking only as yourself. Keep replies short, a few sentences. " + liveNumbersLine(),
+      content: "You are " + loaded.name + ", a free local model running on this device in the visitor's browser. You are not Zeref. Zeref is a young digital creature whose pinned brain is the default mouth on this page; you are a guest voice speaking only as yourself. Keep replies short, a few sentences. " + inj.lines.join(' '),
     },
     { role: 'user', content: text },
   ];
 }
 
-function generate(text, opts) {
+async function generate(text, opts) {
+  if (!worker || !loaded) throw new Error('no guest voice is loaded');
+  const inj = await buildGuestInjection(text);
   return new Promise((resolve, reject) => {
-    if (!worker || !loaded) {
-      reject(new Error('no guest voice is loaded'));
-      return;
-    }
     const id = nextId++;
     const onMsg = (e) => {
       const d = e && e.data;
@@ -234,8 +415,8 @@ function generate(text, opts) {
       type: 'generate',
       id,
       isChat: loaded.kind === 'chat',
-      messages: loaded.kind === 'chat' ? buildMessages(text) : null,
-      prompt: loaded.kind === 'chat' ? null : text,
+      messages: loaded.kind === 'chat' ? buildMessages(text, inj) : null,
+      prompt: loaded.kind === 'chat' ? null : inj.lines.join('\n') + '\n\n' + text,
       maxNew: (opts && opts.maxNew) || 160,
     });
   });

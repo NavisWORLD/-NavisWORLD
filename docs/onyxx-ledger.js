@@ -75,6 +75,34 @@
     // Her live rho, for the guest-voice system line (onyxx-models.mjs).
     // Null until a real ledger cycle lands, never a number we do not have.
     try { window.__zerefRho = (typeof rho === 'number' && isFinite(rho)) ? rho : null; } catch (e) { /* no window global */ }
+    // The full live ledger snapshot, for the guest-voice prompt
+    // (onyxx-models.mjs). One object, same cycle as the strip above:
+    // dice draw, gain, condition54, pin, rms values, heart seed.
+    // Null until a real cycle lands, never a number we do not have.
+    try {
+      window.__zerefLiveLedger = {
+        tick: Number.isInteger(cycle.tick) ? cycle.tick : null,
+        chainVerified: cycle.chain_verified === true,
+        chainSeq: Number.isInteger(cycle.chain_seq) ? cycle.chain_seq : null,
+        genesis: typeof cycle.genesis === 'string' ? cycle.genesis : null,
+        rho: (typeof rho === 'number' && isFinite(rho)) ? rho : null,
+        sparkStep: Number.isInteger(spark.step) ? spark.step : null,
+        diceDrawn: drawn.drawn === true,
+        diceBit: (drawn.drawn === true && (drawn.bit === 0 || drawn.bit === 1)) ? drawn.bit : null,
+        dicePosition: Number.isInteger(drawn.position) ? drawn.position : null,
+        diceTableSha: typeof drawn.table_sha256 === 'string' ? drawn.table_sha256 : null,
+        gain: (typeof inj.gain === 'number' && isFinite(inj.gain)) ? inj.gain : null,
+        condition54Max: (typeof inj.condition54_max_abs === 'number' && isFinite(inj.condition54_max_abs)) ? inj.condition54_max_abs : null,
+        condition54Rms: (typeof inj.condition54_rms === 'number' && isFinite(inj.condition54_rms)) ? inj.condition54_rms : null,
+        injectorSeq: Number.isInteger(inj.seq) ? inj.seq : null,
+        injectorFresh: inj.fresh === true,
+        rms12d: (typeof app.rms_12d === 'number' && isFinite(app.rms_12d)) ? app.rms_12d : null,
+        rms42d: (typeof app.rms_42d === 'number' && isFinite(app.rms_42d)) ? app.rms_42d : null,
+        pinStep: (app.pin && Number.isInteger(app.pin.pin_step)) ? app.pin.pin_step : null,
+        heartSeed: typeof app.heart_seed === 'string' ? app.heart_seed : null,
+        heartSeedSha: typeof app.heart_seed_sha256 === 'string' ? app.heart_seed_sha256 : null
+      };
+    } catch (e) { /* no window global */ }
     var bioAge = ageText(BIO_PACKET_PUBLISHED);
     set('dim-12d', 'rms ' + fmtFixed(app.rms_12d, 4) + ' (live, from the ledger) · bio packet: 12 recorded numbers, pulse 100.5 BPM, recorded 2026-11-09' +
       (bioAge ? ', ' + bioAge + ' old' : '') + '.');
@@ -111,6 +139,7 @@
           set('math-rho', 'Live rho estimate: unavailable (ledger unreachable).');
           set('math-rho-settings', 'Live rho estimate: unavailable (ledger unreachable).');
           try { window.__zerefRho = null; } catch (e) { /* no window global */ }
+          try { window.__zerefLiveLedger = null; } catch (e) { /* no window global */ }
           set('dim-12d', 'unavailable (ledger unreachable).');
           set('dim-42d', 'unavailable (ledger unreachable).');
           set('dim-54d', 'unavailable (ledger unreachable).');
