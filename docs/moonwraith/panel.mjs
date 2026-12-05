@@ -11,12 +11,26 @@ import { ensureWorldBackdrop, applyWorldCSS, WORLD_CAPTION } from './world.mjs';
 
 const el = document.getElementById('moonwraith');
 const st = document.getElementById('mw-status');
+const wakeBtn = document.getElementById('mw-wake');
 if (!el) throw new Error('moonwraith stage missing');
 ensureSignalReadout(el);
 ensureWorldBackdrop(el, 'zeref');
 
 let started = false;
+let starting = false;
 let view = null;
+
+// The wake button is the visible way to wake her body on a tap-to-wake
+// device. The crash fix keeps the 3D scene from mounting on its own on
+// iOS and low-memory devices; the button is the tap that mounts it, and it
+// stays until the body is actually up, so a failed start can be retried.
+function showWake(label) {
+  if (!wakeBtn) return;
+  wakeBtn.textContent = label || 'Wake her body in 3D';
+  wakeBtn.hidden = false;
+}
+function hideWake() { if (wakeBtn) wakeBtn.hidden = true; }
+if (wakeBtn) wakeBtn.addEventListener('click', () => { start(); });
 
 // World views: four cameras on the one world (one-universe doctrine).
 // The buttons only pick a camera; they never mount the 3D body, so the
@@ -62,6 +76,7 @@ function armTapFor3D() {
   tapArmed = true;
   st.textContent = withWorldCaption('2D portrait · tap her to see her in 3D');
   el.style.cursor = 'pointer';
+  showWake();
   el.addEventListener('click', () => { el.style.cursor = ''; start(); }, { once: true });
 }
 
@@ -107,11 +122,20 @@ function setStatus(s) {
   st.title = s;
 }
 
+// A start that fails must be retriable: the old code latched `started`
+// before the mount, so one failed mount left the portrait still forever
+// with no way back. Now only a successful mount latches `started`; a
+// failure clears `starting`, keeps the wake button up with a try-again
+// label, and the 2D portrait keeps its live expression tint.
 async function start() {
-  if (started) return;
-  started = true;
+  if (started || starting) return;
+  starting = true;
+  if (wakeBtn) wakeBtn.disabled = true;
   const c = canRun3D();
   if (!c.ok) {
+    starting = false;
+    if (wakeBtn) wakeBtn.disabled = false;
+    hideWake();
     st.textContent = withWorldCaption('2D portrait (' + c.why + ') · her canonical Moonwraith art');
     try {
       const { loadLive } = await import('./motion.mjs');
@@ -132,7 +156,13 @@ async function start() {
     el.querySelector('.portrait')?.remove();
     el.querySelector('.mw-world')?.setAttribute('hidden', '');
     if (reduced) st.textContent = withWorldCaption((view.plan && view.plan.caption ? view.plan.caption + ' · ' : '') + 'still pose (reduced motion is on)');
+    started = true;
+    starting = false;
+    hideWake();
   } catch (err) {
+    starting = false;
+    if (wakeBtn) wakeBtn.disabled = false;
+    showWake('Her 3D body could not start · tap to try again');
     st.textContent = withWorldCaption('2D portrait (3D could not start) · her canonical Moonwraith art');
     try {
       const { loadLive } = await import('./motion.mjs');
@@ -151,12 +181,14 @@ window.addEventListener('zeref-chat', (e) => {
 
 new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { if (needsTapFor3D()) armTapFor3D(); else start(); } }).observe(el);
 
-// 2D fallback: still pulse the portrait from the live bands while the song plays.
+// 2D fallback: still pulse the portrait from the live bands while the song plays,
+// and give her idle life (a slow recorded-energy sway) when it does not.
 (function loop2d() {
   requestAnimationFrame(loop2d);
   if (view) return;
   const sig = tickDance();
   applyDanceCSS(el, sig);
+  el.classList.toggle('idle', !(sig && sig.active));
   if (sig && sig.active && st && !/thinking|reply|listen/.test(st.textContent || '')) {
     st.textContent = withWorldCaption(DANCE_CAPTION);
     st.title = withWorldCaption(DANCE_CAPTION);

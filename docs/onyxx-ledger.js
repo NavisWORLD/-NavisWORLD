@@ -67,8 +67,14 @@
     }
 
     var rho = spark.rho_estimate;
-    set('math-rho', 'Live rho estimate from the ledger: ' + fmtFixed(rho, 10) +
-      ' (rho(P) = 1 is the boundary).');
+    var rhoText = 'Live rho estimate from the ledger: ' + fmtFixed(rho, 10) +
+      ' (rho(P) = 1 is the boundary).';
+    set('math-rho', rhoText);
+    // The Settings tab shows the same live number as the Math tab.
+    set('math-rho-settings', rhoText);
+    // Her live rho, for the guest-voice system line (onyxx-models.mjs).
+    // Null until a real ledger cycle lands, never a number we do not have.
+    try { window.__zerefRho = (typeof rho === 'number' && isFinite(rho)) ? rho : null; } catch (e) { /* no window global */ }
     var bioAge = ageText(BIO_PACKET_PUBLISHED);
     set('dim-12d', 'rms ' + fmtFixed(app.rms_12d, 4) + ' (live, from the ledger) · bio packet: 12 recorded numbers, pulse 100.5 BPM, recorded 2026-11-09' +
       (bioAge ? ', ' + bioAge + ' old' : '') + '.');
@@ -103,6 +109,8 @@
           set('ledger-runner', 'unavailable');
           set('ledger-sensors', 'unavailable');
           set('math-rho', 'Live rho estimate: unavailable (ledger unreachable).');
+          set('math-rho-settings', 'Live rho estimate: unavailable (ledger unreachable).');
+          try { window.__zerefRho = null; } catch (e) { /* no window global */ }
           set('dim-12d', 'unavailable (ledger unreachable).');
           set('dim-42d', 'unavailable (ledger unreachable).');
           set('dim-54d', 'unavailable (ledger unreachable).');

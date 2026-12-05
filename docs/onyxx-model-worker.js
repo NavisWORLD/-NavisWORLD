@@ -1,0 +1,115 @@
+// Onyxx guest-voice worker: one pipeline per worker lifetime.
+//
+// The library loads from the CDN on first use, inside this worker, so the
+// page thread never pays for it. The main thread spawns a FRESH worker per
+// load attempt and terminates it on unload: a failed or heavy session build
+// cannot poison the next try, and terminating frees the session memory.
+// On a phone the page and its workers share one memory budget, so the
+// attempts stay lean: WASM only, the smallest dtype first, the graph
+// optimizer off and a single thread while the session builds.
+let libPromise = null;
+let generator = null;
+let loadedId = null;
+
+const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.3';
+
+function loadLib() {
+  if (!libPromise) libPromise = import(TRANSFORMERS_URL);
+  return libPromise;
+}
+
+function extractText(out, prompt) {
+  if (!Array.isArray(out) || !out.length) return '';
+  const g = out[0] && out[0].generated_text;
+  if (Array.isArray(g)) {
+    const last = g[g.length - 1];
+    return last && typeof last.content === 'string' ? last.content : '';
+  }
+  if (typeof g !== 'string') return '';
+  if (typeof prompt === 'string' && prompt && g.indexOf(prompt) === 0) return g.slice(prompt.length);
+  return g;
+}
+
+self.onmessage = async (e) => {
+  const msg = e && e.data;
+  if (!msg || typeof msg.type !== 'string') return;
+
+  if (msg.type === 'load') {
+    try {
+      const { pipeline, env } = await loadLib();
+      env.allowLocalModels = false;
+      env.useBrowserCache = true;
+      if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
+        env.backends.onnx.wasm.numThreads = 1;
+      }
+      // Lean session build: no graph optimizer duplication, sequential
+      // execution, one thread, no memory arena or pattern while the
+      // session builds. A big model still takes a while; it just does not
+      // spike the shared phone memory budget the way the defaults do.
+      const sessionOptions = {
+        graphOptimizationLevel: 'disabled',
+        executionMode: 'sequential',
+        intraOpNumThreads: 1,
+        interOpNumThreads: 1,
+        enableCpuMemArena: false,
+        enableMemPattern: false,
+      };
+      generator = await pipeline('text-generation', msg.modelId, {
+        dtype: msg.dtype,
+        device: msg.device,
+        session_options: sessionOptions,
+        progress_callback: (p) => {
+          self.postMessage({
+            type: 'progress',
+            status: p && p.status,
+            file: p && p.file,
+            progress: p && p.progress,
+            loaded: p && p.loaded,
+            total: p && p.total,
+          });
+        },
+      });
+      if (msg.isChat) {
+        // A chat voice must be able to take a conversation. Check the
+        // template now, at load time, so a model without one fails here
+        // with a plain reason instead of after the whole download.
+        try {
+          generator.tokenizer.apply_chat_template(
+            [{ role: 'user', content: 'hi' }],
+            { tokenize: false, add_generation_prompt: true },
+          );
+        } catch (err) {
+          throw new Error('this model has no chat template, so it cannot take a conversation');
+        }
+      }
+      loadedId = msg.modelId;
+      self.postMessage({ type: 'loaded', modelId: msg.modelId });
+    } catch (err) {
+      generator = null;
+      loadedId = null;
+      self.postMessage({ type: 'error', message: err && err.message ? err.message : 'model load failed' });
+    }
+    return;
+  }
+
+  if (msg.type === 'generate') {
+    if (!generator) {
+      self.postMessage({ type: 'error', id: msg.id, message: 'no model is loaded in this worker' });
+      return;
+    }
+    try {
+      const input = msg.isChat ? msg.messages : msg.prompt;
+      const out = await generator(input, {
+        max_new_tokens: msg.maxNew || 160,
+        do_sample: true,
+        temperature: 0.8,
+        top_k: 40,
+        repetition_penalty: 1.15,
+      });
+      self.postMessage({ type: 'done', id: msg.id, text: extractText(out, msg.isChat ? null : msg.prompt) });
+    } catch (err) {
+      self.postMessage({ type: 'error', id: msg.id, message: err && err.message ? err.message : 'generation failed' });
+    }
+    return;
+  }
+};

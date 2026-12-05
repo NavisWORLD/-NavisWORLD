@@ -250,7 +250,41 @@ check("' · her pin is now step ' + liveStep" in js, "when the pin moves past th
 check(not re.search(r"\b(AI|LLM|GPT|language model|chatbot)\b", html + js), "no AI/LLM wording on the chat page")
 check("not a claim of awareness" in html and "digital creature" in html and "fair gate" in html and "nothing here trains her" in html and "no other model" in html, "honesty footer")
 check("SIMULATED" in html and "RECORDED" in html and "PINNED" in html, "honesty labels on the chat page")
-check("Content-Security-Policy" in html and "script-src 'self'" in html and "connect-src 'self' blob: https://raw.githubusercontent.com;" in html and "script-src 'self' 'wasm-unsafe-eval';" in html and "beastboxcosmos" not in html and "img-src 'self' blob:" in html, "strict CSP (blob: only so the GLB's own textures can load)")
+# 2026-12-04 (onyxx fresh UI): the CSP also allows the two hosts the
+# on-device local-model shelf needs, and no others: jsdelivr serves the
+# Transformers.js library, huggingface.co serves the model weights.
+# The library and the weights run on the visitor's device; nothing is
+# sent to either host except the download itself.
+check("Content-Security-Policy" in html and "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net;" in html and "connect-src 'self' blob: https://raw.githubusercontent.com https://cdn.jsdelivr.net https://huggingface.co;" in html and "beastboxcosmos" not in html and "img-src 'self' blob:" in html, "strict CSP (blob: only so the GLB's own textures can load; jsdelivr + huggingface.co only for the on-device local-model shelf)")
+# Fresh UI: five tabs, one panel showing; the message box, brain card,
+# creature, math card, shelf and settings each live in exactly one panel.
+check('role="tablist"' in html and all(x in html for x in ("tab-talk", "tab-zeref", "tab-math", "tab-models", "tab-settings", "panel-talk", "panel-zeref", "panel-math", "panel-models", "panel-settings")), "five tabs, five panels")
+check("zeref-active-tab" not in js, "tabs write nothing to localStorage (the browser test fails the page on any stored key)")
+check(html.index('id="msg"') > html.index('id="panel-talk"') and html.index('id="msg"') < html.index('id="panel-zeref"'), "message box lives in the Talk tab")
+check(html.index('id="moonwraith"') > html.index('id="panel-zeref"') and html.index('id="moonwraith"') < html.index('id="panel-math"'), "creature stage lives in the Zeref tab")
+check(html.index('id="math"') > html.index('id="panel-math"') and html.index('id="math"') < html.index('id="panel-models"'), "math card lives in the Math tab")
+check('id="models-grid"' in html and html.index('id="models-grid"') > html.index('id="panel-models"') and html.index('id="models-grid"') < html.index('id="panel-settings"'), "model shelf lives in the Models tab")
+check(html.index('id="settings"') > html.index('id="panel-settings"'), "settings live in the Settings tab")
+# Her math in Settings shows the same live numbers as the Math tab.
+ledger_js = (docs / "onyxx-ledger.js").read_text(encoding="utf-8")
+check("math-rho-settings" in html and "spark-timer-settings" in html and "math-rho-settings" in ledger_js and "spark-timer-settings" in js and "__zerefRho" in ledger_js and "__zerefSparkStep" in js, "math twin in Settings shares the live rho and Spark steps")
+# Her body wakes on a visible tap and a failed start can be retried;
+# the 2D portrait keeps idle life while the 3D body waits for a tap.
+panel_js = (docs / "moonwraith" / "panel.mjs").read_text(encoding="utf-8")
+check('id="mw-wake"' in html and "mw-wake" in panel_js and "let starting" in panel_js and "started = true" in panel_js and "tap to try again" in panel_js, "wake button mounts the 3D body; a failed start stays retriable")
+check(".mw-wake" in css and ".mw.idle .portrait" in css and "mw-idle-sway" in css, "wake button and idle sway are styled; the portrait is never a still picture")
+# Guest voices: the shelf and its worker. No size gate, fresh worker per
+# attempt, lean session build, unload terminates the worker. The shelf
+# keeps the verified hub ids: Qwen3 from onnx-community, the coder voice
+# from onnx-community in instruct form.
+models_js = (docs / "onyxx-models.mjs").read_text(encoding="utf-8")
+worker_js = (docs / "onyxx-model-worker.js").read_text(encoding="utf-8")
+check('src="onyxx-models.mjs"' in html and "onyxx-model-worker.js" in models_js, "shelf module is loaded and owns its worker")
+check(models_js.count("{ id: '") == 22, "shelf carries the 22 named guest voices")
+check("onnx-community/Qwen3-0.6B-ONNX" in models_js and "onnx-community/Qwen2.5-Coder-1.5B-Instruct" in models_js and "Xenova/Qwen3-0.6B" not in models_js and "Xenova/Qwen2.5-Coder-1.5B" not in models_js, "shelf uses the verified hub ids")
+check("transformers@3.7.3" in worker_js and "graphOptimizationLevel" in worker_js and "session_options" in worker_js and "sleep(TEARDOWN_MS)" in models_js and "terminate()" in models_js, "worker loads lean: fresh worker per attempt, teardown pause, optimizer off, unload terminates")
+check("Math.random(" not in models_js and "Math.random(" not in worker_js and "innerHTML" not in models_js and "fetch(" not in models_js, "shelf adds no randomness, no HTML injection, no fetch of its own")
+check("__zerefLocalModel" in js and "zeref-mouth-changed" in js and "talkGuest" in js and "mouth-line" in html and "mouth-switch" in html, "guest voice answers only as the chosen mouth, labeled as itself")
 check(not re.search(r"(token|secret|api[_-]?key|bearer|password)\w*['\"]?\s*[:=]", js.replace("maxNewTokens", "replyBudget"), re.I) and "Authorization" not in js, "no secrets in the client")
 check("talk-to-zeref.yml" in html, "Pages chat keeps the issue fallback")
 # Cory's song on the Pages chat: tap to play, no autoplay, same-origin MP3, credited.
